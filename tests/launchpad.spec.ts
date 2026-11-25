@@ -10,11 +10,12 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText('1 of 5 completed')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Go to Agent Workspace' })).toBeVisible()
     await expect(page.getByText('Launch your trial')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Go live quickly' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help to get live quickly' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
   })
 
-  test('go live quickly shows onboarding actions', async ({ page }) => {
-    await page.getByRole('button', { name: 'Go live quickly' }).click()
+  test('help to get live quickly shows onboarding actions', async ({ page }) => {
+    await page.getByRole('button', { name: 'Help to get live quickly' }).click()
     await expect(page.getByText(/fastest way to go live/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByRole('button', { name: 'Preview Help center' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try a sample ticket' })).toBeVisible()
@@ -22,8 +23,14 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByRole('button', { name: 'Bring in your team' })).toBeVisible()
   })
 
+  test('help me choose a plan shows plan scaffold', async ({ page }) => {
+    await page.getByRole('button', { name: 'Help me choose a plan' }).click()
+    await expect(page.getByText(/help you choose a plan/i)).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: 'Compare Suite plans' })).toBeVisible()
+  })
+
   test('preview help center generates articles and completes journey', async ({ page }) => {
-    await page.getByRole('button', { name: 'Go live quickly' }).click()
+    await page.getByRole('button', { name: 'Help to get live quickly' }).click()
     await page.getByRole('button', { name: 'Preview Help center' }).click({ timeout: 15000 })
 
     await expect(page.getByText(/Northwind Trading/i).first()).toBeVisible({ timeout: 10000 })
@@ -41,7 +48,7 @@ test.describe('Launchpad trial experience', () => {
   })
 
   test('try a sample ticket supports reply and solve flow', async ({ page }) => {
-    await page.getByRole('button', { name: 'Go live quickly' }).click()
+    await page.getByRole('button', { name: 'Help to get live quickly' }).click()
     await page.getByRole('button', { name: 'Try a sample ticket' }).click({ timeout: 15000 })
 
     await expect(page.getByText('Sample ticket #1')).toBeVisible({ timeout: 15000 })
@@ -62,7 +69,7 @@ test.describe('Launchpad trial experience', () => {
   })
 
   test('bring in your team opens copilot-led invite flow', async ({ page }) => {
-    await page.getByRole('button', { name: 'Go live quickly' }).click()
+    await page.getByRole('button', { name: 'Help to get live quickly' }).click()
     await expect(page.getByRole('button', { name: 'Bring in your team' })).toBeVisible({
       timeout: 15000,
     })

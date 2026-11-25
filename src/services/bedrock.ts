@@ -223,7 +223,9 @@ Intent values are continuously improved by Zendesk's AI models and are specific 
 <chip>Test a procedure with sample tickets</chip>
 </suggestions>`,
 
+  'Help to get live quickly': `GO_LIVE_TEMPLATE`,
   'Go live quickly': `GO_LIVE_TEMPLATE`,
+  'Help me choose a plan': `CHOOSE_PLAN_TEMPLATE`,
 
   'Escalate tickets with negative sentiment': `Here's how to automatically escalate tickets that have **negative sentiment**:
 
@@ -257,13 +259,27 @@ Intent values are continuously improved by Zendesk's AI models and are specific 
 }
 
 export function getGoLiveQuicklyResponse(_businessName: string): string {
-  return `The fastest way to go live is using the onboarding **Checklist**. I can actually configure these settings for you right here in our chat.
+  // Scaffold for "Help to get live quickly" — replace with the new assisted flow.
+  return `The fastest way to go live is using the onboarding **Checklist**. I can configure these settings for you right here in our chat.
 
 <suggestions>
 <chip>Preview Help center</chip>
 <chip>Try a sample ticket</chip>
 <chip>Connect Support Email</chip>
 <chip>Bring in your team</chip>
+</suggestions>`
+}
+
+export function getChoosePlanResponse(_businessName: string): string {
+  // Scaffold for "Help me choose a plan" — replace with the new assisted flow.
+  return `I can help you choose a plan for your trial.
+
+Tell me what matters most: number of agents, channels you need, or AI features. I will narrow the options and update Launchpad as we go.
+
+<suggestions>
+<chip>Compare Suite plans</chip>
+<chip>What is included in my trial</chip>
+<chip>Help to get live quickly</chip>
 </suggestions>`
 }
 
@@ -307,29 +323,43 @@ There are **three help articles** for **Northwind Trading** on **northwindtradin
 
 export function getCannedResponse(message: string, businessName = 'your business'): string | undefined {
   const trimmed = message.trim()
-  if (trimmed === 'Go live quickly' || trimmed.toLowerCase().includes('go live')) {
+  const lower = trimmed.toLowerCase()
+
+  if (
+    trimmed === 'Help to get live quickly' ||
+    trimmed === 'Go live quickly' ||
+    lower.includes('get live') ||
+    lower.includes('go live')
+  ) {
     return getGoLiveQuicklyResponse(businessName)
   }
 
-  if (trimmed === 'Bring in your team' || trimmed.toLowerCase() === 'bring in your team') {
+  if (trimmed === 'Help me choose a plan' || lower.includes('choose a plan')) {
+    return getChoosePlanResponse(businessName)
+  }
+
+  if (trimmed === 'Bring in your team' || lower === 'bring in your team') {
     return getBringInTeamResponse(businessName)
   }
 
-  if (trimmed === 'Try a sample ticket' || trimmed.toLowerCase() === 'try a sample ticket') {
+  if (trimmed === 'Try a sample ticket' || lower === 'try a sample ticket') {
     return getTrySampleTicketResponse(businessName)
   }
 
-  if (trimmed === 'Preview Help center' || trimmed.toLowerCase() === 'preview help center') {
+  if (trimmed === 'Preview Help center' || lower === 'preview help center') {
     return getPreviewHelpCenterResponse(businessName)
   }
 
-  if (CANNED_RESPONSES[trimmed] && CANNED_RESPONSES[trimmed] !== 'GO_LIVE_TEMPLATE') {
+  if (
+    CANNED_RESPONSES[trimmed] &&
+    CANNED_RESPONSES[trimmed] !== 'GO_LIVE_TEMPLATE' &&
+    CANNED_RESPONSES[trimmed] !== 'CHOOSE_PLAN_TEMPLATE'
+  ) {
     return CANNED_RESPONSES[trimmed]
   }
 
-  const lower = trimmed.toLowerCase()
   for (const [key, value] of Object.entries(CANNED_RESPONSES)) {
-    if (key === 'Go live quickly' || value === 'GO_LIVE_TEMPLATE') continue
+    if (value === 'GO_LIVE_TEMPLATE' || value === 'CHOOSE_PLAN_TEMPLATE') continue
     if (key.toLowerCase() === lower) return value
   }
 
@@ -337,7 +367,12 @@ export function getCannedResponse(message: string, businessName = 'your business
 }
 
 export function isGoLiveQuery(message: string): boolean {
-  return message.trim().toLowerCase().includes('go live')
+  const lower = message.trim().toLowerCase()
+  return lower.includes('go live') || lower.includes('get live')
+}
+
+export function isChoosePlanQuery(message: string): boolean {
+  return message.trim().toLowerCase().includes('choose a plan')
 }
 
 export function parseSuggestions(text: string): { content: string; suggestions: string[] } {

@@ -1399,20 +1399,17 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
             </Title>
             {variant === 'launchpad' && (
               <DisclaimerText style={{ textAlign: 'center', maxWidth: 320, margin: '0 auto 8px' }}>
-                Ask how to go live—I'll configure your trial and update the preview on the left.
+                Pick a starting point. Copilot guides the flow and updates the Launchpad preview on the left.
               </DisclaimerText>
             )}
             <Suggestions key={openCount} $exiting={suggestionsExiting}>
               {variant === 'launchpad' ? (
                 <>
-                  <QuickPrompt showIcon={false} onClick={() => handleSuggestionClick('Go live quickly')}>
-                    Go live quickly
+                  <QuickPrompt showIcon={false} onClick={() => handleSuggestionClick('Help to get live quickly')}>
+                    Help to get live quickly
                   </QuickPrompt>
-                  <QuickPrompt showIcon={false} onClick={() => handleSuggestionClick('Set up messaging for my trial')}>
-                    Set up messaging for my trial
-                  </QuickPrompt>
-                  <QuickPrompt showIcon={false} onClick={() => handleSuggestionClick('Connect email channel')}>
-                    Connect email channel
+                  <QuickPrompt showIcon={false} onClick={() => handleSuggestionClick('Help me choose a plan')}>
+                    Help me choose a plan
                   </QuickPrompt>
                 </>
               ) : (

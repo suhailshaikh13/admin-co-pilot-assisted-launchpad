@@ -24,16 +24,23 @@ The app uses Zendesk-UI's `<Product>` shell which provides `<Header>`, `<Nav>`, 
 
 ```
 StyledMain (overrides Main's default styling)
-  └─ MainWrapper (flex row, manages gap/padding when copilot is open)
-       ├─ HomeContentWrapper (white bg, rounded corners, box-shadow)
-       │    └─ HomeContent (scrollable content area)
-       │         └─ HomeInner (max-width container)
-       │              ├─ Greetings
-       │              ├─ LatestInsights
-       │              └─ Recommendations
-       └─ PanelSlider (animated width for copilot panel)
-            └─ CopilotPanel
+  └─ MainWrapper (flex row)
+       ├─ HomeContentWrapper (Launchpad / Home / Setup guide)
+       │    └─ LaunchpadTrialCanvas  ← RTLP (trial Launchpad) — default page
+       └─ PanelSlider (right side, always open on Launchpad)
+            └─ CopilotPanel (variant="launchpad")
 ```
+
+Default page is **Launchpad** with Copilot open on the right. Home remains available via the nav.
+
+### Assisted Launchpad flows (in progress)
+Entry-point quick prompts on the Launchpad Copilot empty state:
+1. **Help to get live quickly** — scaffold in `getGoLiveQuicklyResponse` (`src/services/bedrock.ts`)
+2. **Help me choose a plan** — scaffold in `getChoosePlanResponse` (`src/services/bedrock.ts`)
+
+Prompt constants: `LAUNCHPAD_GET_LIVE_QUERY` / `LAUNCHPAD_CHOOSE_PLAN_QUERY` in `src/launchpad/types.ts`.
+
+Response copy reviews: use the `copilot-system-prompt` skill (`~/.agents/skills/copilot-system-prompt`).
 
 The copilot panel slides in/out via width animation on `PanelSlider`. The `$hasCopilot` / `$roundedRight` transient props control responsive spacing and border-radius transitions.
 
