@@ -1,9 +1,9 @@
 name: Deploy
 
+# Pages are deployed from a local `npm run deploy:pages` (needs Zendesk Artifactory).
+# Keep this workflow for optional Actions deploys once ARTIFACTORY_* secrets are set.
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 jobs:
   build:

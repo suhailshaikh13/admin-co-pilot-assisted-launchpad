@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "build:pages": "GITHUB_PAGES=true npm run build",
-    "deploy:pages": "npm run build:pages && npx --yes gh-pages@6 -d dist -m \"Deploy GitHub Pages\"",
+    "deploy:pages": "npm run build:pages && touch dist/.nojekyll && rm -rf .pages-deploy && mkdir .pages-deploy && cp -R dist/. .pages-deploy/ && cd .pages-deploy && git init -b gh-pages && git add -A && git -c user.name=suhailshaikh13 -c user.email=suhailshaikh13@users.noreply.github.com commit -m \"Deploy GitHub Pages\" && git remote add origin https://github.com/suhailshaikh13/admin-co-pilot-assisted-launchpad.git && git push -f origin gh-pages && cd .. && rm -rf .pages-deploy",
     "test": "npx playwright test"
   },
   "dependencies": {
