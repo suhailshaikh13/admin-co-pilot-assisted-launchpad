@@ -7,7 +7,7 @@ export const SAMPLE_TICKET = {
   customerLabel: 'Customer',
   timestamp: 'Nov 04 02:41',
   customerMessage: `Hi, I reset my password earlier today, but I'm still not able to log in. I keep getting an error message when I try, and I've already attempted it a couple of times. Could someone please take a look? I need to get into my account as soon as possible.`,
-  defaultReply: `Sorry you're still having trouble signing in. Please try the most recent password reset link and use the new password to sign in. If the error continues, reply with the exact message you're seeing and I'll help investigate.`,
+  defaultReply: `You are still having trouble signing in. Try the most recent password reset link and use the new password to sign in. If the error continues, reply with the exact message you are seeing so I can investigate.`,
 } as const
 
 export const REPLY_REFINEMENT_PROMPTS = [

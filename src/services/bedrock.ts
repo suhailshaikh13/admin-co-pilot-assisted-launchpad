@@ -258,108 +258,70 @@ Intent values are continuously improved by Zendesk's AI models and are specific 
 </suggestions>`,
 }
 
-export function getGoLiveQuicklyResponse(_businessName: string): string {
-  // Scaffold for "Help to get live quickly" — replace with the new assisted flow.
-  return `The fastest way to go live is using the onboarding **Checklist**. I can configure these settings for you right here in our chat.
-
-<suggestions>
-<chip>Preview Help center</chip>
-<chip>Try a sample ticket</chip>
-<chip>Connect Support Email</chip>
-<chip>Bring in your team</chip>
-</suggestions>`
-}
-
 export function getChoosePlanResponse(_businessName: string): string {
-  // Scaffold for "Help me choose a plan" — replace with the new assisted flow.
-  return `I can help you choose a plan for your trial.
-
-Tell me what matters most: number of agents, channels you need, or AI features. I will narrow the options and update Launchpad as we go.
-
-<suggestions>
-<chip>Compare Suite plans</chip>
-<chip>What is included in my trial</chip>
-<chip>Help to get live quickly</chip>
-</suggestions>`
+  // Interview copy is built in CopilotPanel / choosePlan helpers.
+  return `CHOOSE_PLAN_TEMPLATE`
 }
 
-export function getBringInTeamResponse(_businessName: string): string {
-  return `I'll help you **bring in your team** without leaving this chat.
-
-Your team works hand-in-hand with AI to deliver fast, accurate, and personal service to customers. Add their emails below, pick a role for each person, and I'll send the invites.
-
-<widget>team-invite</widget>
-
-<suggestions>
-<chip>Connect Support Email</chip>
-<chip>Preview Help center</chip>
-</suggestions>`
-}
-
-export function getTrySampleTicketResponse(_businessName: string): string {
-  return `Let's **try a sample ticket** — I'll walk you through it step by step.
-
-Review the ticket preview below. When you're ready, I can draft a reply for you to approve before we post it to the customer.
-
-<widget>sample-ticket</widget>
-
-<suggestions>
-<chip>Yes, draft a reply</chip>
-</suggestions>`
-}
-
-export function getPreviewHelpCenterResponse(_businessName: string): string {
-  return `I'll **preview your Help center** with articles that were already generated for your trial.
-
-There are **three help articles** for **Northwind Trading** on **northwindtrading.com**. Read the preview in the card, open **View full article** for the live page, select what you want, and **Publish selected**—then **Finish preview** when you are done.
-
-<widget>help-center-preview</widget>
-
-<suggestions>
-<chip>Try a sample ticket</chip>
-<chip>Bring in your team</chip>
-</suggestions>`
+export function getComparePlansResponse(_businessName: string): string {
+  // Compare copy is built in CopilotPanel / choosePlan helpers.
+  return `COMPARE_PLANS_TEMPLATE`
 }
 
 export function getCannedResponse(message: string, businessName = 'your business'): string | undefined {
   const trimmed = message.trim()
   const lower = trimmed.toLowerCase()
 
+  // Go-live and choose-plan flows are handled conversationally in CopilotPanel.
   if (
     trimmed === 'Help to get live quickly' ||
     trimmed === 'Go live quickly' ||
     lower.includes('get live') ||
-    lower.includes('go live')
+    lower.includes('go live') ||
+    trimmed === 'Help me choose a plan' ||
+    (lower.includes('choose a plan') && !lower.includes('compare')) ||
+    trimmed === 'Compare different plans' ||
+    lower === 'compare different plans' ||
+    lower === 'compare suite plans' ||
+    (lower.includes('compare') && lower.includes('plan')) ||
+    trimmed === 'Preview Help center' ||
+    lower === 'preview help center' ||
+    trimmed === 'Try a sample ticket' ||
+    lower === 'try a sample ticket' ||
+    trimmed === 'Connect Support Email' ||
+    lower === 'connect support email' ||
+    trimmed === 'Bring in your team' ||
+    lower === 'bring in your team' ||
+    trimmed === 'Publish this article' ||
+    trimmed === 'Show next article' ||
+    trimmed === 'Skip and finish Help center' ||
+    trimmed === 'Draft a reply' ||
+    trimmed === 'Yes, draft a reply' ||
+    trimmed === 'Approve and send reply' ||
+    trimmed === 'Mark this ticket as solved'
   ) {
-    return getGoLiveQuicklyResponse(businessName)
+    return undefined
   }
 
-  if (trimmed === 'Help me choose a plan' || lower.includes('choose a plan')) {
-    return getChoosePlanResponse(businessName)
-  }
-
-  if (trimmed === 'Bring in your team' || lower === 'bring in your team') {
-    return getBringInTeamResponse(businessName)
-  }
-
-  if (trimmed === 'Try a sample ticket' || lower === 'try a sample ticket') {
-    return getTrySampleTicketResponse(businessName)
-  }
-
-  if (trimmed === 'Preview Help center' || lower === 'preview help center') {
-    return getPreviewHelpCenterResponse(businessName)
-  }
+  void businessName
 
   if (
     CANNED_RESPONSES[trimmed] &&
     CANNED_RESPONSES[trimmed] !== 'GO_LIVE_TEMPLATE' &&
-    CANNED_RESPONSES[trimmed] !== 'CHOOSE_PLAN_TEMPLATE'
+    CANNED_RESPONSES[trimmed] !== 'CHOOSE_PLAN_TEMPLATE' &&
+    CANNED_RESPONSES[trimmed] !== 'COMPARE_PLANS_TEMPLATE'
   ) {
     return CANNED_RESPONSES[trimmed]
   }
 
   for (const [key, value] of Object.entries(CANNED_RESPONSES)) {
-    if (value === 'GO_LIVE_TEMPLATE' || value === 'CHOOSE_PLAN_TEMPLATE') continue
+    if (
+      value === 'GO_LIVE_TEMPLATE' ||
+      value === 'CHOOSE_PLAN_TEMPLATE' ||
+      value === 'COMPARE_PLANS_TEMPLATE'
+    ) {
+      continue
+    }
     if (key.toLowerCase() === lower) return value
   }
 
@@ -384,7 +346,13 @@ export function parseSuggestions(text: string): { content: string; suggestions: 
   return { content, suggestions: chips }
 }
 
-export type AssistantWidget = 'team-invite' | 'sample-ticket' | 'help-center-preview'
+export type AssistantWidget =
+  | 'team-invite'
+  | 'sample-ticket'
+  | 'help-center-preview'
+  | 'plan-recommendation'
+  | 'article-preview'
+  | 'ticket-preview'
 
 export function parseAssistantPayload(text: string): {
   content: string
@@ -405,7 +373,13 @@ export function parseAssistantPayload(text: string): {
         ? 'sample-ticket'
         : widgetId === 'help-center-preview'
           ? 'help-center-preview'
-          : undefined
+          : widgetId === 'plan-recommendation'
+            ? 'plan-recommendation'
+            : widgetId === 'article-preview'
+              ? 'article-preview'
+              : widgetId === 'ticket-preview'
+                ? 'ticket-preview'
+                : undefined
   return { content, suggestions, widget }
 }
 

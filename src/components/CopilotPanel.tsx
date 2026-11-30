@@ -22,14 +22,55 @@ import { streamChat, parseSuggestions, parseAssistantPayload, getCannedResponse 
 import type { AssistantWidget } from '../services/bedrock'
 import type { LaunchpadStage } from '../launchpad/types'
 import type { ChatMessage } from '../services/bedrock'
-import CopilotTeamInviteWidget from './CopilotTeamInviteWidget'
-import CopilotSampleTicketWidget from './CopilotSampleTicketWidget'
-import CopilotHelpCenterPreviewWidget from './CopilotHelpCenterPreviewWidget'
 import AssistantMessageFeedback from './AssistantMessageFeedback'
-import type { HelpCenterCompletionSummary } from '../launchpad/helpCenterArticles'
-import type { TeamInviteEntry } from '../launchpad/teamInvite'
-import type { SampleTicketPhase, ReplyRefinementPrompt } from '../launchpad/sampleTicket'
-import { REFINED_REPLIES, sampleTicketRefinementLine } from '../launchpad/sampleTicket'
+import CopilotArticlePreviewWidget from './CopilotArticlePreviewWidget'
+import CopilotTicketPreviewWidget from './CopilotTicketPreviewWidget'
+import CopilotPlanCardWidget, { PlanRecommendationLinks } from './CopilotPlanCardWidget'
+import {
+  buildChoosePlanIntroMessage,
+  buildComparePlansMessage,
+  buildPlanRecommendationMessage,
+  getPlanById,
+  recommendPlanFromFreeText,
+  type PlanId,
+} from '../launchpad/choosePlan'
+import {
+  APPROVE_SEND_REPLY_QUERY,
+  BRING_IN_TEAM_QUERY,
+  CONNECT_SUPPORT_EMAIL_QUERY,
+  DRAFT_REPLY_QUERY,
+  EMPTY_GO_LIVE_PROGRESS,
+  MARK_TICKET_SOLVED_QUERY,
+  PREVIEW_HELP_CENTER_QUERY,
+  PUBLISH_ARTICLE_QUERY,
+  SHOW_NEXT_ARTICLE_QUERY,
+  TRY_SAMPLE_TICKET_QUERY,
+  buildArticlePublishedMessage,
+  buildBringInTeamEmailPrompt,
+  buildBringInTeamInvalidEmailMessage,
+  buildBringInTeamRolePrompt,
+  buildBringInTeamSuccessMessage,
+  buildConnectSupportEmailInvalidMessage,
+  buildConnectSupportEmailPrompt,
+  buildConnectSupportEmailSuccessMessage,
+  buildGoLiveIntroMessage,
+  buildHelpCenterArticleMessage,
+  buildHelpCenterCompleteMessage,
+  buildSampleTicketIntroMessage,
+  buildSampleTicketReplyMessage,
+  buildSampleTicketReplySentMessage,
+  buildSampleTicketSolvedMessage,
+  getGoLiveArticles,
+  isGoLiveEntryQuery,
+  isTeamRoleChip,
+  isValidSupportEmail,
+  matchGoLiveTask,
+  type GoLiveAwaiting,
+  type GoLiveProgress,
+  type GoLiveTaskId,
+} from '../launchpad/goLive'
+import { isValidInviteEmail } from '../launchpad/teamInvite'
+import { isChoosePlanQuery } from '../services/bedrock'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -38,10 +79,8 @@ interface Message {
   isError?: boolean
   suggestions?: string[]
   widget?: AssistantWidget
-  sampleTicketPhase?: SampleTicketPhase
-  sampleTicketReply?: string
-  sampleTicketDraftReply?: string
-  sampleTicketDraftActive?: boolean
+  recommendedPlanId?: PlanId
+  articleId?: string
 }
 
 function isLastAssistantInStreak(messages: Message[], index: number): boolean {
@@ -170,11 +209,13 @@ const ConversationTitle = styled.span`
 
 const Content = styled.div`
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 32px;
   padding: 20px 20px 0;
+  box-sizing: border-box;
   position: relative;
   overflow: hidden;
   max-width: 720px;
@@ -182,18 +223,26 @@ const Content = styled.div`
   margin: 0 auto;
 `
 
-const Title = styled.div`
+const TitleBlock = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   position: relative;
   z-index: 1;
+`
+
+const Title = styled.div`
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
 `
 
 const SparkleIcon = styled(CopilotIcon)`
   width: 20px;
   height: 20px;
   color: #7b61c2;
+  flex-shrink: 0;
 `
 
 const Heading = styled.h2`
@@ -203,7 +252,6 @@ const Heading = styled.h2`
   letter-spacing: 0.352px;
   color: #313131;
   margin: 0;
-  width: 256px;
 `
 
 const fadeOut = keyframes`
@@ -213,7 +261,9 @@ const fadeOut = keyframes`
 
 const Suggestions = styled.div<{ $exiting?: boolean }>`
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   gap: 8px;
   position: relative;
   z-index: 1;
@@ -225,8 +275,11 @@ const Disclaimer = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 20px 96px;
+  padding: 0 20px 104px;
+  box-sizing: border-box;
   flex-shrink: 0;
+  width: 100%;
+  min-width: 0;
   position: relative;
   z-index: 1;
 `
@@ -249,12 +302,14 @@ const DisclaimerText = styled.p`
 `
 
 const Footer = styled.div<{ $scrim?: boolean }>`
-  padding: ${({ $scrim }) => ($scrim ? '36px 20px 20px' : '20px')};
+  /* Extra bottom padding so the input glow isn't clipped by Panel overflow:clip */
+  padding: ${({ $scrim }) => ($scrim ? '36px 20px 24px' : '20px 20px 28px')};
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
   z-index: 2;
+  box-sizing: border-box;
   background: ${({ $scrim }) =>
     $scrim
       ? 'linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, white 50%)'
@@ -389,6 +444,8 @@ const SendButton = styled.button<{ $disabled?: boolean }>`
 
 const MessagesContainer = styled.div`
   flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   width: 100%;
   display: flex;
@@ -399,10 +456,11 @@ const MessagesInner = styled.div`
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 0 20px 88px;
+  padding: 0 20px 112px;
   box-sizing: border-box;
   max-width: 720px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
 `
 
@@ -745,9 +803,10 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   isFullscreen = false,
   onToggleFullscreen,
   variant = 'admin',
-  onLaunchpadProgress,
+  onLaunchpadProgress: _onLaunchpadProgress,
   businessName = 'your business',
 }, ref) {
+  void _onLaunchpadProgress
   const [messages, setMessages] = useState<Message[]>([])
   const [inputValue, setInputValue] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
@@ -776,6 +835,43 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const pendingSendRef = useRef<string | null>(null)
   const spacerRef = useRef<HTMLDivElement>(null)
   const [spacerHeight, setSpacerHeight] = useState(0)
+  const [recommendedPlanId, setRecommendedPlanId] = useState<PlanId | undefined>(undefined)
+  const [awaitingPlanRequirements, setAwaitingPlanRequirements] = useState(false)
+  const awaitingPlanRequirementsRef = useRef(false)
+  const [goLiveProgress, setGoLiveProgress] = useState<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
+  const goLiveProgressRef = useRef<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
+  const [goLiveAwaiting, setGoLiveAwaiting] = useState<GoLiveAwaiting>(null)
+  const goLiveAwaitingRef = useRef<GoLiveAwaiting>(null)
+  const [articleIndex, setArticleIndex] = useState(0)
+  const articleIndexRef = useRef(0)
+  const [publishedArticleCount, setPublishedArticleCount] = useState(0)
+  const publishedArticleCountRef = useRef(0)
+  const [pendingInviteEmail, setPendingInviteEmail] = useState('')
+  const pendingInviteEmailRef = useRef('')
+
+  useEffect(() => {
+    awaitingPlanRequirementsRef.current = awaitingPlanRequirements
+  }, [awaitingPlanRequirements])
+
+  useEffect(() => {
+    goLiveProgressRef.current = goLiveProgress
+  }, [goLiveProgress])
+
+  useEffect(() => {
+    goLiveAwaitingRef.current = goLiveAwaiting
+  }, [goLiveAwaiting])
+
+  useEffect(() => {
+    articleIndexRef.current = articleIndex
+  }, [articleIndex])
+
+  useEffect(() => {
+    publishedArticleCountRef.current = publishedArticleCount
+  }, [publishedArticleCount])
+
+  useEffect(() => {
+    pendingInviteEmailRef.current = pendingInviteEmail
+  }, [pendingInviteEmail])
 
 
   const isConversation = messages.length > 0
@@ -899,115 +995,92 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     }
   }, [messages, activeConversationId])
 
-  const handleTeamInvitesSent = useCallback((entries: TeamInviteEntry[]) => {
-    const summary =
-      entries.length === 1
-        ? `You're all set — **${entries[0].email}** will get an invite to join as **${entries[0].role}**. Once they accept, they'll see the same AI-powered Agent Workspace you're setting up.`
-        : `You're all set — I sent **${entries.length}** invites. Once they accept, they'll join your trial and work alongside AI in Agent Workspace.`
-
-    setMessages(prev => [
-      ...prev,
-      {
-        role: 'assistant',
-        content: summary,
-        suggestions: ['Connect Support Email', 'Preview Help center', 'Try a sample ticket'],
-      },
-    ])
+  const resetPlanInterview = useCallback(() => {
+    setAwaitingPlanRequirements(false)
+    awaitingPlanRequirementsRef.current = false
   }, [])
 
-  const handleSampleRefinement = useCallback((prompt: ReplyRefinementPrompt) => {
-    setMessages(prev => {
-      const deactivated = prev.map(message =>
-        message.sampleTicketPhase === 'reply-draft'
-          ? { ...message, sampleTicketDraftActive: false }
-          : message
-      )
-      return [
-        ...deactivated,
-        {
-          role: 'assistant' as const,
-          content: sampleTicketRefinementLine(prompt),
-        },
-      ]
-    })
+  const resetGoLiveAwaiting = useCallback(() => {
+    setGoLiveAwaiting(null)
+    goLiveAwaitingRef.current = null
+  }, [])
 
-    window.setTimeout(() => {
+  const markGoLiveTaskDone = useCallback((taskId: GoLiveTaskId) => {
+    setGoLiveProgress(prev => {
+      const next = {
+        ...prev,
+        helpCenter: taskId === 'help-center' ? true : prev.helpCenter,
+        sampleTicket: taskId === 'sample-ticket' ? true : prev.sampleTicket,
+        supportEmail: taskId === 'support-email' ? true : prev.supportEmail,
+        bringTeam: taskId === 'bring-team' ? true : prev.bringTeam,
+      }
+      goLiveProgressRef.current = next
+      return next
+    })
+  }, [])
+
+  const pushAssistantReply = useCallback(
+    (payload: string, extras?: { recommendedPlanId?: PlanId; articleId?: string }) => {
+      const parsed = parseAssistantPayload(payload)
       setMessages(prev => {
-        const deactivated = prev.map(message =>
-          message.sampleTicketPhase === 'reply-draft'
-            ? { ...message, sampleTicketDraftActive: false }
-            : message
-        )
+        const cleared = prev.map((message, index) => {
+          if (index !== prev.length - 1) return message
+          if (message.role !== 'assistant' || !message.suggestions?.length) return message
+          return { ...message, suggestions: undefined }
+        })
         return [
-          ...deactivated,
+          ...cleared,
           {
             role: 'assistant' as const,
-            content:
-              'Here is the updated reply — edit it directly or **Approve and send** when it looks good.',
-            widget: 'sample-ticket' as const,
-            sampleTicketPhase: 'reply-draft' as SampleTicketPhase,
-            sampleTicketDraftReply: REFINED_REPLIES[prompt],
-            sampleTicketDraftActive: true,
+            content: '',
+            isStreaming: true,
           },
         ]
       })
-    }, 750)
-  }, [])
 
-  const handleSampleReplyApproved = useCallback((reply: string) => {
-    setMessages(prev => {
-      const deactivated = prev.map(message =>
-        message.sampleTicketPhase === 'reply-draft'
-          ? { ...message, sampleTicketDraftActive: false }
-          : message
-      )
-      return [
-        ...deactivated,
-        {
-          role: 'assistant',
-          content:
-            'Your reply is on the ticket. Expand the preview to see the customer message and what you sent.',
-          widget: 'sample-ticket',
-          sampleTicketPhase: 'posted-thread',
-          sampleTicketReply: reply,
-        },
-      ]
-    })
-  }, [])
+      const displayText = parsed.content
+      let charIndex = 0
+      const interval = setInterval(() => {
+        const chunkSize = Math.floor(Math.random() * 12) + 4
+        const nextIndex = Math.min(charIndex + chunkSize, displayText.length)
+        const chunk = displayText.slice(charIndex, nextIndex)
+        charIndex = nextIndex
 
-  const handleSampleTicketSolved = useCallback(() => {
-    setMessages(prev => [
-      ...prev,
-      {
-        role: 'assistant',
-        content:
-          'Ticket **#1** is solved — nice work. Open **View ticket #1** in the preview above anytime, or continue in Agent Workspace.',
-        suggestions: ['Bring in your team', 'Connect Support Email', 'Preview Help center'],
-      },
-    ])
-  }, [])
+        setMessages(prev => {
+          const updated = [...prev]
+          const last = updated[updated.length - 1]
+          if (last.role === 'assistant') {
+            updated[updated.length - 1] = { ...last, content: last.content + chunk }
+          }
+          return updated
+        })
 
-  const handleHelpCenterComplete = useCallback((summary: HelpCenterCompletionSummary) => {
-    const published = summary.articles.filter(article => article.status === 'published')
-    const unpublished = summary.articles.filter(article => article.status === 'unpublished')
-    const publishedLine =
-      published.length === 0
-        ? 'You reviewed the articles without publishing — publish anytime from Help center when you are ready.'
-        : published.length === 3
-          ? 'All three articles are **published** on your Help center. Your trial agent can answer from them right away.'
-          : `**${published.length}** article${published.length === 1 ? '' : 's'} published on **${summary.siteLabel}**${unpublished.length > 0 ? ` (${unpublished.length} left unpublished).` : '.'}`
-
-    setMessages(prev => [
-      ...prev,
-      {
-        role: 'assistant',
-        content: `Help center preview saved for **${summary.businessName}**. ${publishedLine}
-
-${published.length > 0 ? 'Try asking your agent a policy question in messaging or open **Try a sample ticket** to see replies in context.' : 'Publish at least one article when you want the agent to use this knowledge.'}`,
-        suggestions: ['Try a sample ticket', 'Bring in your team', 'Connect Support Email'],
-      },
-    ])
-  }, [])
+        if (charIndex >= displayText.length) {
+          clearInterval(interval)
+          setMessages(prev => {
+            const updated = [...prev]
+            const last = updated[updated.length - 1]
+            if (last.role === 'assistant') {
+              updated[updated.length - 1] = {
+                ...last,
+                content: parsed.content,
+                suggestions: parsed.suggestions,
+                widget: parsed.widget,
+                recommendedPlanId: extras?.recommendedPlanId,
+                articleId: extras?.articleId,
+                isStreaming: false,
+              }
+            }
+            return updated
+          })
+          setIsGenerating(false)
+          cannedIntervalRef.current = null
+        }
+      }, 15)
+      cannedIntervalRef.current = interval
+    },
+    []
+  )
 
   const handleSend = useCallback((text?: string) => {
     const content = (text ?? inputValue).trim()
@@ -1015,36 +1088,270 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
 
     setInputValue('')
 
-    if (content === 'Yes, draft a reply') {
+    const lower = content.toLowerCase()
+    const articles = getGoLiveArticles(businessName)
+    const isComparePlans =
+      content === 'Compare different plans' ||
+      lower === 'compare different plans' ||
+      lower === 'compare suite plans' ||
+      (lower.includes('compare') && lower.includes('plan'))
+    const startingChoosePlan = isChoosePlanQuery(content) && !isComparePlans
+    const answeringPlanRequirements = awaitingPlanRequirementsRef.current && !startingChoosePlan && !isComparePlans
+    const startingGoLive = isGoLiveEntryQuery(content)
+    const matchedGoLiveTask = matchGoLiveTask(content)
+    const goLiveAwaitingNow = goLiveAwaitingRef.current
+    const isGoLiveFollowUp =
+      goLiveAwaitingNow !== null ||
+      matchedGoLiveTask !== null ||
+      content === PUBLISH_ARTICLE_QUERY ||
+      content === SHOW_NEXT_ARTICLE_QUERY ||
+      content === 'Skip and finish Help center' ||
+      content === DRAFT_REPLY_QUERY ||
+      content === 'Yes, draft a reply' ||
+      content === APPROVE_SEND_REPLY_QUERY ||
+      content === MARK_TICKET_SOLVED_QUERY ||
+      content === PREVIEW_HELP_CENTER_QUERY ||
+      content === TRY_SAMPLE_TICKET_QUERY ||
+      content === CONNECT_SUPPORT_EMAIL_QUERY ||
+      content === BRING_IN_TEAM_QUERY
+
+    const appendUserMessage = () => {
       setMessages(prev => {
         const lastAssistantIdx = prev.findLastIndex(m => m.role === 'assistant')
-        const updated = [...prev]
-        if (lastAssistantIdx >= 0 && updated[lastAssistantIdx].suggestions?.length) {
-          updated[lastAssistantIdx] = { ...updated[lastAssistantIdx], suggestions: undefined }
+        if (lastAssistantIdx === -1 || !prev[lastAssistantIdx].suggestions?.length) {
+          return [...prev, { role: 'user', content }]
         }
+        const updated = [...prev]
+        updated[lastAssistantIdx] = { ...updated[lastAssistantIdx], suggestions: undefined }
         updated.push({ role: 'user', content })
-        updated.push({
-          role: 'assistant',
-          content:
-            'On it — I will draft a reply based on the customer message and your account policies.',
-        })
         return updated
       })
+      setIsGenerating(true)
 
-      window.setTimeout(() => {
-        setMessages(prev => [
-          ...prev,
-          {
-            role: 'assistant',
-            content:
-              'Here is the suggested reply. Refine it with the quick prompts in the preview, then **Approve and send** when it looks good.',
-            widget: 'sample-ticket',
-            sampleTicketPhase: 'reply-draft',
-            sampleTicketDraftActive: true,
-          },
-        ])
-      }, 900)
+      if (messages.length === 0 && !activeConversationId) {
+        const newConversation: SavedConversation = {
+          id: crypto.randomUUID(),
+          title: content,
+          messages: [{ role: 'user', content }],
+          savedAt: Date.now(),
+        }
+        setConversations(prev => [newConversation, ...prev])
+        setActiveConversationId(newConversation.id)
+      }
+    }
+
+    const completeHelpCenter = (publishedCount: number) => {
+      const progress = goLiveProgressRef.current
+      markGoLiveTaskDone('help-center')
+      resetGoLiveAwaiting()
+      setArticleIndex(0)
+      articleIndexRef.current = 0
+      pushAssistantReply(buildHelpCenterCompleteMessage(progress, publishedCount, articles.length))
+    }
+
+    const startGoLiveTask = (taskId: GoLiveTaskId) => {
+      if (taskId === 'help-center') {
+        setArticleIndex(0)
+        articleIndexRef.current = 0
+        setPublishedArticleCount(0)
+        publishedArticleCountRef.current = 0
+        setGoLiveAwaiting('article-action')
+        goLiveAwaitingRef.current = 'article-action'
+        const article = articles[0]
+        pushAssistantReply(buildHelpCenterArticleMessage(article, 0, articles.length), {
+          articleId: article.id,
+        })
+        return
+      }
+
+      if (taskId === 'sample-ticket') {
+        setGoLiveAwaiting('ticket-action')
+        goLiveAwaitingRef.current = 'ticket-action'
+        pushAssistantReply(buildSampleTicketIntroMessage())
+        return
+      }
+
+      if (taskId === 'support-email') {
+        setGoLiveAwaiting('support-email')
+        goLiveAwaitingRef.current = 'support-email'
+        pushAssistantReply(buildConnectSupportEmailPrompt())
+        return
+      }
+
+      setPendingInviteEmail('')
+      pendingInviteEmailRef.current = ''
+      setGoLiveAwaiting('invite-email')
+      goLiveAwaitingRef.current = 'invite-email'
+      pushAssistantReply(buildBringInTeamEmailPrompt())
+    }
+
+    // Go-live conversational flow
+    if (startingGoLive || isGoLiveFollowUp) {
+      appendUserMessage()
+      resetPlanInterview()
+
+      if (startingGoLive) {
+        setGoLiveProgress(EMPTY_GO_LIVE_PROGRESS)
+        goLiveProgressRef.current = EMPTY_GO_LIVE_PROGRESS
+        resetGoLiveAwaiting()
+        setArticleIndex(0)
+        articleIndexRef.current = 0
+        setPublishedArticleCount(0)
+        publishedArticleCountRef.current = 0
+        setPendingInviteEmail('')
+        pendingInviteEmailRef.current = ''
+        pushAssistantReply(buildGoLiveIntroMessage(EMPTY_GO_LIVE_PROGRESS))
+        return
+      }
+
+      if (matchedGoLiveTask) {
+        startGoLiveTask(matchedGoLiveTask)
+        return
+      }
+
+      if (goLiveAwaitingNow === 'article-action') {
+        const index = articleIndexRef.current
+        const article = articles[index]
+        const publishedCount = publishedArticleCountRef.current
+
+        if (content === PUBLISH_ARTICLE_QUERY) {
+          const nextPublished = publishedCount + 1
+          setPublishedArticleCount(nextPublished)
+          publishedArticleCountRef.current = nextPublished
+          const hasMore = index < articles.length - 1
+          if (hasMore) {
+            pushAssistantReply(
+              buildArticlePublishedMessage(article, nextPublished, articles.length, true)
+            )
+          } else {
+            completeHelpCenter(nextPublished)
+          }
+          return
+        }
+
+        if (content === SHOW_NEXT_ARTICLE_QUERY) {
+          const nextIndex = Math.min(index + 1, articles.length - 1)
+          if (nextIndex === index && index >= articles.length - 1) {
+            completeHelpCenter(publishedCount)
+            return
+          }
+          setArticleIndex(nextIndex)
+          articleIndexRef.current = nextIndex
+          const nextArticle = articles[nextIndex]
+          pushAssistantReply(buildHelpCenterArticleMessage(nextArticle, nextIndex, articles.length), {
+            articleId: nextArticle.id,
+          })
+          return
+        }
+
+        if (content === 'Skip and finish Help center') {
+          completeHelpCenter(publishedCount)
+          return
+        }
+      }
+
+      if (
+        goLiveAwaitingNow === 'ticket-action' ||
+        goLiveAwaitingNow === 'ticket-reply-action' ||
+        content === DRAFT_REPLY_QUERY ||
+        content === 'Yes, draft a reply' ||
+        content === APPROVE_SEND_REPLY_QUERY ||
+        content === MARK_TICKET_SOLVED_QUERY
+      ) {
+        if (content === DRAFT_REPLY_QUERY || content === 'Yes, draft a reply') {
+          setGoLiveAwaiting('ticket-reply-action')
+          goLiveAwaitingRef.current = 'ticket-reply-action'
+          pushAssistantReply(buildSampleTicketReplyMessage())
+          return
+        }
+
+        if (content === APPROVE_SEND_REPLY_QUERY) {
+          setGoLiveAwaiting('ticket-reply-action')
+          goLiveAwaitingRef.current = 'ticket-reply-action'
+          pushAssistantReply(buildSampleTicketReplySentMessage())
+          return
+        }
+
+        if (content === MARK_TICKET_SOLVED_QUERY) {
+          const progress = goLiveProgressRef.current
+          markGoLiveTaskDone('sample-ticket')
+          resetGoLiveAwaiting()
+          pushAssistantReply(buildSampleTicketSolvedMessage(progress))
+          return
+        }
+      }
+
+      if (goLiveAwaitingNow === 'support-email') {
+        if (!isValidSupportEmail(content)) {
+          pushAssistantReply(buildConnectSupportEmailInvalidMessage())
+          return
+        }
+        const progress = goLiveProgressRef.current
+        markGoLiveTaskDone('support-email')
+        resetGoLiveAwaiting()
+        pushAssistantReply(buildConnectSupportEmailSuccessMessage(content.trim(), progress))
+        return
+      }
+
+      if (goLiveAwaitingNow === 'invite-email') {
+        if (!isValidInviteEmail(content)) {
+          pushAssistantReply(buildBringInTeamInvalidEmailMessage())
+          return
+        }
+        const email = content.trim()
+        setPendingInviteEmail(email)
+        pendingInviteEmailRef.current = email
+        setGoLiveAwaiting('invite-role')
+        goLiveAwaitingRef.current = 'invite-role'
+        pushAssistantReply(buildBringInTeamRolePrompt(email))
+        return
+      }
+
+      if (goLiveAwaitingNow === 'invite-role' && isTeamRoleChip(content)) {
+        const progress = goLiveProgressRef.current
+        const email = pendingInviteEmailRef.current || 'teammate@example.com'
+        markGoLiveTaskDone('bring-team')
+        resetGoLiveAwaiting()
+        setPendingInviteEmail('')
+        pendingInviteEmailRef.current = ''
+        pushAssistantReply(buildBringInTeamSuccessMessage(email, content, progress))
+        return
+      }
+
+      // Unrecognized mid-flow input: restate remaining checklist
+      pushAssistantReply(buildGoLiveIntroMessage(goLiveProgressRef.current))
+      resetGoLiveAwaiting()
       return
+    }
+
+    // Choose-a-plan: ask all requirements once, then recommend from one free-text reply
+    if (startingChoosePlan || isComparePlans || answeringPlanRequirements) {
+      appendUserMessage()
+      resetGoLiveAwaiting()
+
+      if (startingChoosePlan) {
+        setAwaitingPlanRequirements(true)
+        awaitingPlanRequirementsRef.current = true
+        pushAssistantReply(buildChoosePlanIntroMessage())
+        return
+      }
+
+      if (isComparePlans) {
+        resetPlanInterview()
+        pushAssistantReply(buildComparePlansMessage(recommendedPlanId))
+        return
+      }
+
+      if (answeringPlanRequirements) {
+        const planId = recommendPlanFromFreeText(content)
+        const plan = getPlanById(planId)
+        setRecommendedPlanId(planId)
+        resetPlanInterview()
+        pushAssistantReply(buildPlanRecommendationMessage(plan, content), {
+          recommendedPlanId: planId,
+        })
+        return
+      }
     }
 
     setMessages(prev => {
@@ -1076,11 +1383,12 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
     const cannedResponse = getCannedResponse(content, businessName)
     if (cannedResponse) {
       const parsed = parseAssistantPayload(cannedResponse)
+      const displayText = parsed.content
       let charIndex = 0
       const interval = setInterval(() => {
         const chunkSize = Math.floor(Math.random() * 12) + 4
-        const nextIndex = Math.min(charIndex + chunkSize, cannedResponse.length)
-        const chunk = cannedResponse.slice(charIndex, nextIndex)
+        const nextIndex = Math.min(charIndex + chunkSize, displayText.length)
+        const chunk = displayText.slice(charIndex, nextIndex)
         charIndex = nextIndex
 
         setMessages(prev => {
@@ -1092,7 +1400,7 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
           return updated
         })
 
-        if (charIndex >= cannedResponse.length) {
+        if (charIndex >= displayText.length) {
           clearInterval(interval)
           setMessages(prev => {
             const updated = [...prev]
@@ -1103,8 +1411,6 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
                 content: parsed.content,
                 suggestions: parsed.suggestions,
                 widget: parsed.widget,
-                sampleTicketPhase:
-                  parsed.widget === 'sample-ticket' ? ('ticket-preview' as SampleTicketPhase) : undefined,
                 isStreaming: false,
               }
             }
@@ -1123,7 +1429,7 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
     const chatMessages: ChatMessage[] = [
       ...messages.filter(m => m.content),
       { role: 'user' as const, content },
-    ].map(({ role, content }) => ({ role, content }))
+    ].map(({ role, content: messageContent }) => ({ role, content: messageContent }))
 
     streamChat(
       chatMessages,
@@ -1175,7 +1481,18 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
       },
       controller.signal
     )
-  }, [inputValue, isGenerating, messages, activeConversationId, variant, onLaunchpadProgress, businessName])
+  }, [
+    inputValue,
+    isGenerating,
+    messages,
+    activeConversationId,
+    businessName,
+    recommendedPlanId,
+    pushAssistantReply,
+    resetPlanInterview,
+    resetGoLiveAwaiting,
+    markGoLiveTaskDone,
+  ])
 
   useImperativeHandle(ref, () => ({
     sendMessage: (text: string) => handleSend(text),
@@ -1218,7 +1535,17 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
     setSuggestionsExiting(false)
     setShowHistory(false)
     setActiveConversationId(null)
-  }, [saveCurrentConversation])
+    resetPlanInterview()
+    resetGoLiveAwaiting()
+    setGoLiveProgress(EMPTY_GO_LIVE_PROGRESS)
+    goLiveProgressRef.current = EMPTY_GO_LIVE_PROGRESS
+    setArticleIndex(0)
+    articleIndexRef.current = 0
+    setPublishedArticleCount(0)
+    publishedArticleCountRef.current = 0
+    setPendingInviteEmail('')
+    pendingInviteEmailRef.current = ''
+  }, [saveCurrentConversation, resetPlanInterview, resetGoLiveAwaiting])
 
   const handleSuggestionClick = useCallback((text: string) => {
     setSuggestionsExiting(true)
@@ -1391,17 +1718,19 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
         <>
           <AuroraGlow isFullscreen={isFullscreen} />
           <Content>
-            <Title>
-              <SparkleIcon />
-              <Heading>
-                {variant === 'launchpad' ? 'Launch your trial' : 'How can I help?'}
-              </Heading>
-            </Title>
-            {variant === 'launchpad' && (
-              <DisclaimerText style={{ textAlign: 'center', maxWidth: 320, margin: '0 auto 8px' }}>
-                Pick a starting point. Copilot guides the flow and updates the Launchpad preview on the left.
-              </DisclaimerText>
-            )}
+            <TitleBlock>
+              <Title>
+                <SparkleIcon />
+                <Heading>
+                  {variant === 'launchpad' ? 'Launch your trial' : 'How can I help?'}
+                </Heading>
+              </Title>
+              {variant === 'launchpad' && (
+                <DisclaimerText style={{ textAlign: 'left', maxWidth: '100%', margin: 0 }}>
+                  Pick a starting point. Copilot guides the flow and updates the Launchpad preview on the left.
+                </DisclaimerText>
+              )}
+            </TitleBlock>
             <Suggestions key={openCount} $exiting={suggestionsExiting}>
               {variant === 'launchpad' ? (
                 <>
@@ -1468,22 +1797,20 @@ ${published.length > 0 ? 'Try asking your agent a policy question in messaging o
                   {msg.isError && (
                     <CopilotErrorMessage onViewSetupGuide={() => onNavigateToSetupGuide?.()} />
                   )}
-                  {msg.widget === 'team-invite' && !msg.isStreaming && (
-                    <CopilotTeamInviteWidget onInviteSent={handleTeamInvitesSent} />
-                  )}
-                  {msg.widget === 'sample-ticket' && !msg.isStreaming && (
-                    <CopilotSampleTicketWidget
-                      phase={msg.sampleTicketPhase ?? 'ticket-preview'}
-                      draftReply={msg.sampleTicketDraftReply}
-                      draftActive={msg.sampleTicketDraftActive ?? msg.sampleTicketPhase !== 'reply-draft'}
-                      postedReply={msg.sampleTicketReply}
-                      onRefinementRequest={handleSampleRefinement}
-                      onReplyApproved={handleSampleReplyApproved}
-                      onTicketSolved={handleSampleTicketSolved}
+                  {msg.widget === 'article-preview' && !msg.isStreaming && msg.articleId && (
+                    <CopilotArticlePreviewWidget
+                      article={
+                        getGoLiveArticles(businessName).find(article => article.id === msg.articleId) ??
+                        getGoLiveArticles(businessName)[0]
+                      }
                     />
                   )}
-                  {msg.widget === 'help-center-preview' && !msg.isStreaming && (
-                    <CopilotHelpCenterPreviewWidget onComplete={handleHelpCenterComplete} />
+                  {msg.widget === 'ticket-preview' && !msg.isStreaming && <CopilotTicketPreviewWidget />}
+                  {msg.widget === 'plan-recommendation' && !msg.isStreaming && msg.recommendedPlanId && (
+                    <>
+                      <CopilotPlanCardWidget plan={getPlanById(msg.recommendedPlanId)} />
+                      <PlanRecommendationLinks />
+                    </>
                   )}
                   {showFeedback && <AssistantMessageFeedback content={feedbackContent} />}
                 </AssistantMessage>
