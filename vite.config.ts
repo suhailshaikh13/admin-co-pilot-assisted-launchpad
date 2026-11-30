@@ -5,6 +5,8 @@ import svgr from 'vite-plugin-svgr'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
+    // GitHub Pages serves this repo at /admin-co-pilot-assisted-launchpad/
+    base: process.env.GITHUB_PAGES === 'true' ? '/admin-co-pilot-assisted-launchpad/' : '/',
     plugins: [react(), svgr()],
     server: {
       proxy: {

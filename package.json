@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "build:pages": "GITHUB_PAGES=true npm run build",
+    "deploy:pages": "npm run build:pages && npx --yes gh-pages@6 -d dist -m \"Deploy GitHub Pages\"",
     "test": "npx playwright test"
   },
   "dependencies": {
