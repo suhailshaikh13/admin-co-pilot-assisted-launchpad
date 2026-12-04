@@ -252,28 +252,15 @@ export function recommendPlanFromFreeText(answer: string): PlanId {
   return 'suite-enterprise'
 }
 
-export function buildChoosePlanIntroMessage(): string {
-  return `I'll help you choose between Zendesk Suite for support across multiple channels and Zendesk Support for ticket-based support. To recommend a plan, tell me:
+/** Default plan shown when the user opens Help me choose a plan. */
+export const DEFAULT_RECOMMENDED_PLAN_ID: PlanId = 'suite-team'
 
-- **Which channels you need:** email, messaging, voice, or social?
-- **Which features matter most:** automation, reporting, AI, or advanced customization?
-- **How many agents** will use Zendesk
-- **What's your approximate budget?**
-
-You can also ask me to compare plans and search for specific features from the plan comparison page in your trial.
-
-[Read more: About the Zendesk Suite plan types](${ZENDESK_SUITE_PLANS_HELP_URL})`
-}
-
-export const BUY_YOUR_TRIAL_QUERY = 'Buy your trial'
-
-export function buildPlanRecommendationMessage(plan: PlanOption, _answer: string): string {
-  return `**${plan.name}** is **recommended for you**, with ${plan.recommendationLead} at **${plan.priceShort}**. Share more about team size, budget, or must-have features to refine the recommendation.
+export function buildPlanRecommendationMessage(plan: PlanOption): string {
+  return `**${plan.name}** is **recommended for you**, with ${plan.recommendationLead} at **${plan.priceShort}**. Compare plans if you want to see other options.
 
 <widget>plan-recommendation</widget>
 
 <suggestions>
-<chip>${BUY_YOUR_TRIAL_QUERY}</chip>
 <chip>Compare different plans</chip>
 </suggestions>`
 }
@@ -281,7 +268,7 @@ export function buildPlanRecommendationMessage(plan: PlanOption, _answer: string
 export function buildComparePlansMessage(recommendedPlanId?: PlanId): string {
   const recommended = recommendedPlanId ? getPlanById(recommendedPlanId) : undefined
 
-  return `Here is a quick look at current Zendesk plans${recommended ? `, with **${recommended.name}** marked as **suggested for you** from your answers` : ''}.
+  return `Here is a quick look at current Zendesk plans${recommended ? `, with **${recommended.name}** marked as **suggested for you**` : ''}.
 
 <widget>plan-overview</widget>
 
@@ -292,7 +279,6 @@ To compare two plans side by side, type something like **Compare Suite Team and 
 [Read more: About the Zendesk Suite plan types](${ZENDESK_SUITE_PLANS_HELP_URL})
 
 <suggestions>
-<chip>${BUY_YOUR_TRIAL_QUERY}</chip>
 <chip>Compare Suite Team and Support Team</chip>
 <chip>Compare Suite Team and Suite Professional</chip>
 </suggestions>`
@@ -352,7 +338,6 @@ Here's what each plan includes.
 <widget>plan-compare</widget>
 
 <suggestions>
-<chip>${BUY_YOUR_TRIAL_QUERY}</chip>
 ${chips.map(chip => `<chip>${chip}</chip>`).join('\n')}
 </suggestions>`,
     recommendedPlanId,

@@ -48,22 +48,15 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText(/article 2 of 3/i)).toBeVisible({ timeout: 15000 })
   })
 
-  test('help me choose a plan asks requirements then recommends with plan card', async ({ page }) => {
+  test('help me choose a plan recommends immediately with plan card', async ({ page }) => {
     await page.getByRole('button', { name: 'Help me choose a plan' }).click()
-    await expect(page.getByText(/choose between Zendesk Suite/i)).toBeVisible({ timeout: 15000 })
-    await expect(page.getByText(/Which channels you need/i)).toBeVisible()
-    await expect(page.getByRole('link', { name: /About the Zendesk Suite plan types/i })).toBeVisible()
-
-    const input = page.getByPlaceholder('Ask admin copilot')
-    await input.fill('Email, Messaging, automation, reporting, 36 agents')
-    await page.getByRole('button', { name: 'Send' }).click()
 
     await expect(page.getByText(/recommended for you/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Plan')).toBeVisible()
     await expect(page.getByText('Suite Team')).toBeVisible()
     await expect(page.getByRole('link', { name: 'View more' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Buy your trial' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Buy your trial' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Buy your trial' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Compare different plans' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Compare different plans' }).click()
@@ -88,7 +81,7 @@ test.describe('Launchpad trial experience', () => {
 
   test('typed head-to-head plan compare shows side-by-side cards', async ({ page }) => {
     await page.getByRole('button', { name: 'Help me choose a plan' }).click()
-    await expect(page.getByText(/choose between Zendesk Suite/i)).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText(/recommended for you/i)).toBeVisible({ timeout: 15000 })
 
     const input = page.getByPlaceholder('Ask admin copilot')
     await input.fill('compare support team with suite team')

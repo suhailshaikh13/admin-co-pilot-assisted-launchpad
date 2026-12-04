@@ -35,17 +35,14 @@ import CopilotCardVariantToggle, {
   type CardPresentationVariant,
 } from './CopilotCardVariantToggle'
 import {
-  buildChoosePlanIntroMessage,
   buildComparePlansMessage,
   buildComparePlansPlainMarkdown,
   buildHeadToHeadCompareMessage,
   buildPlanRecommendationMessage,
+  DEFAULT_RECOMMENDED_PLAN_ID,
   getPlanById,
   isComparePlansOverviewQuery,
   parseHeadToHeadCompareRequest,
-  BUY_YOUR_TRIAL_QUERY,
-  ZENDESK_BUY_TRIAL_URL,
-  recommendPlanFromFreeText,
   type PlanId,
 } from '../launchpad/choosePlan'
 import {
@@ -899,8 +896,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const spacerRef = useRef<HTMLDivElement>(null)
   const [spacerHeight, setSpacerHeight] = useState(0)
   const [recommendedPlanId, setRecommendedPlanId] = useState<PlanId | undefined>(undefined)
-  const [awaitingPlanRequirements, setAwaitingPlanRequirements] = useState(false)
-  const awaitingPlanRequirementsRef = useRef(false)
   const [goLiveProgress, setGoLiveProgress] = useState<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
   const goLiveProgressRef = useRef<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
   const [cardPresentationByMessage, setCardPresentationByMessage] = useState<
@@ -914,10 +909,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const publishedArticleCountRef = useRef(0)
   const [pendingForwardEmail, setPendingForwardEmail] = useState('')
   const pendingForwardEmailRef = useRef('')
-
-  useEffect(() => {
-    awaitingPlanRequirementsRef.current = awaitingPlanRequirements
-  }, [awaitingPlanRequirements])
 
   useEffect(() => {
     goLiveProgressRef.current = goLiveProgress
@@ -1061,11 +1052,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     }
   }, [messages, activeConversationId])
 
-  const resetPlanInterview = useCallback(() => {
-    setAwaitingPlanRequirements(false)
-    awaitingPlanRequirementsRef.current = false
-  }, [])
-
   const resetGoLiveAwaiting = useCallback(() => {
     setGoLiveAwaiting(null)
     goLiveAwaitingRef.current = null
@@ -1171,11 +1157,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     const isComparePlans = !headToHeadCompare && isComparePlansOverviewQuery(content)
     const startingChoosePlan =
       isChoosePlanQuery(content) && !isComparePlans && !headToHeadCompare
-    const answeringPlanRequirements =
-      awaitingPlanRequirementsRef.current &&
-      !startingChoosePlan &&
-      !isComparePlans &&
-      !headToHeadCompare
     const startingGoLive = isGoLiveEntryQuery(content)
     const matchedGoLiveTask = matchGoLiveTask(content)
     const goLiveAwaitingNow = goLiveAwaitingRef.current
@@ -1276,7 +1257,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     // Go-live conversational flow
     if (startingGoLive || isGoLiveFollowUp) {
       appendUserMessage()
-      resetPlanInterview()
 
       if (startingGoLive) {
         setGoLiveProgress(EMPTY_GO_LIVE_PROGRESS)
@@ -1457,20 +1437,22 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       return
     }
 
-    // Choose-a-plan: ask requirements, recommend, overview compare, or head-to-head compare
-    if (startingChoosePlan || isComparePlans || answeringPlanRequirements || headToHeadCompare) {
+    // Choose-a-plan: recommend immediately, then overview or head-to-head compare
+    if (startingChoosePlan || isComparePlans || headToHeadCompare) {
       appendUserMessage()
       resetGoLiveAwaiting()
 
       if (startingChoosePlan) {
-        setAwaitingPlanRequirements(true)
-        awaitingPlanRequirementsRef.current = true
-        pushAssistantReply(buildChoosePlanIntroMessage())
+        const planId = DEFAULT_RECOMMENDED_PLAN_ID
+        const plan = getPlanById(planId)
+        setRecommendedPlanId(planId)
+        pushAssistantReply(buildPlanRecommendationMessage(plan), {
+          recommendedPlanId: planId,
+        })
         return
       }
 
       if (headToHeadCompare) {
-        resetPlanInterview()
         const comparison = buildHeadToHeadCompareMessage(
           headToHeadCompare.planA,
           headToHeadCompare.planB,
@@ -1484,20 +1466,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       }
 
       if (isComparePlans) {
-        resetPlanInterview()
         pushAssistantReply(buildComparePlansMessage(recommendedPlanId), {
           recommendedPlanId,
-        })
-        return
-      }
-
-      if (answeringPlanRequirements) {
-        const planId = recommendPlanFromFreeText(content)
-        const plan = getPlanById(planId)
-        setRecommendedPlanId(planId)
-        resetPlanInterview()
-        pushAssistantReply(buildPlanRecommendationMessage(plan, content), {
-          recommendedPlanId: planId,
         })
         return
       }
@@ -1638,7 +1608,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     businessName,
     recommendedPlanId,
     pushAssistantReply,
-    resetPlanInterview,
     resetGoLiveAwaiting,
     markGoLiveTaskDone,
   ])
@@ -1684,7 +1653,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     setSuggestionsExiting(false)
     setShowHistory(false)
     setActiveConversationId(null)
-    resetPlanInterview()
     resetGoLiveAwaiting()
     setGoLiveProgress(EMPTY_GO_LIVE_PROGRESS)
     goLiveProgressRef.current = EMPTY_GO_LIVE_PROGRESS
@@ -1695,14 +1663,10 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     setPendingForwardEmail('')
     pendingForwardEmailRef.current = ''
     setCardPresentationByMessage({})
-  }, [saveCurrentConversation, resetPlanInterview, resetGoLiveAwaiting])
+    setRecommendedPlanId(undefined)
+  }, [saveCurrentConversation, resetGoLiveAwaiting])
 
   const handleSuggestionClick = useCallback((text: string) => {
-    if (text === BUY_YOUR_TRIAL_QUERY) {
-      window.open(ZENDESK_BUY_TRIAL_URL, '_blank', 'noopener,noreferrer')
-      return
-    }
-
     setSuggestionsExiting(true)
     pendingSendRef.current = text
     setTimeout(() => {
