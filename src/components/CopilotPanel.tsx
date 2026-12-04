@@ -27,16 +27,24 @@ import AssistantMessageFeedback from './AssistantMessageFeedback'
 import CopilotArticlePreviewWidget from './CopilotArticlePreviewWidget'
 import CopilotTicketPreviewWidget from './CopilotTicketPreviewWidget'
 import CopilotGoLiveRecommendationsWidget from './CopilotGoLiveRecommendationsWidget'
+import CopilotGoLivePlainList from './CopilotGoLivePlainList'
 import CopilotPlanCardWidget, { PlanRecommendationLinks } from './CopilotPlanCardWidget'
 import CopilotPlanCompareWidget from './CopilotPlanCompareWidget'
+import CopilotPlanOverviewWidget from './CopilotPlanOverviewWidget'
+import CopilotCardVariantToggle, {
+  type CardPresentationVariant,
+} from './CopilotCardVariantToggle'
 import {
   buildChoosePlanIntroMessage,
   buildComparePlansMessage,
+  buildComparePlansPlainMarkdown,
   buildHeadToHeadCompareMessage,
   buildPlanRecommendationMessage,
   getPlanById,
   isComparePlansOverviewQuery,
   parseHeadToHeadCompareRequest,
+  BUY_YOUR_TRIAL_QUERY,
+  ZENDESK_BUY_TRIAL_URL,
   recommendPlanFromFreeText,
   type PlanId,
 } from '../launchpad/choosePlan'
@@ -51,11 +59,9 @@ import {
   FORWARD_FROM_EMAIL_QUERY,
   IVE_CONNECTED_SUPPORT_EMAIL_QUERY,
   IVE_SET_UP_FORWARDING_QUERY,
-  MARK_TICKET_SOLVED_QUERY,
   PREVIEW_HELP_CENTER_QUERY,
   PUBLISH_ARTICLE_QUERY,
   SHOW_NEXT_ARTICLE_QUERY,
-  SKIP_FINISH_HELP_CENTER_QUERY,
   TRY_SAMPLE_TICKET_QUERY,
   buildArticlePublishedMessage,
   buildBringInTeamInvalidDetailsMessage,
@@ -74,7 +80,6 @@ import {
   buildSampleTicketIntroMessage,
   buildSampleTicketReplyMessage,
   buildSampleTicketReplySentMessage,
-  buildSampleTicketSolvedMessage,
   getGoLiveArticles,
   isGoLiveEntryQuery,
   isValidSupportEmail,
@@ -898,6 +903,9 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const awaitingPlanRequirementsRef = useRef(false)
   const [goLiveProgress, setGoLiveProgress] = useState<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
   const goLiveProgressRef = useRef<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
+  const [cardPresentationByMessage, setCardPresentationByMessage] = useState<
+    Record<number, CardPresentationVariant>
+  >({})
   const [goLiveAwaiting, setGoLiveAwaiting] = useState<GoLiveAwaiting>(null)
   const goLiveAwaitingRef = useRef<GoLiveAwaiting>(null)
   const [articleIndex, setArticleIndex] = useState(0)
@@ -1176,11 +1184,9 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       matchedGoLiveTask !== null ||
       content === PUBLISH_ARTICLE_QUERY ||
       content === SHOW_NEXT_ARTICLE_QUERY ||
-      content === SKIP_FINISH_HELP_CENTER_QUERY ||
       content === DRAFT_REPLY_QUERY ||
       content === 'Yes, draft a reply' ||
       content === APPROVE_SEND_REPLY_QUERY ||
-      content === MARK_TICKET_SOLVED_QUERY ||
       content === PREVIEW_HELP_CENTER_QUERY ||
       content === TRY_SAMPLE_TICKET_QUERY ||
       content === CONNECT_SUPPORT_EMAIL_QUERY ||
@@ -1241,9 +1247,17 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         setGoLiveAwaiting('article-action')
         goLiveAwaitingRef.current = 'article-action'
         const article = articles[0]
-        pushAssistantReply(buildHelpCenterArticleMessage(article, 0, articles.length), {
-          articleId: article.id,
-        })
+        pushAssistantReply(
+          buildHelpCenterArticleMessage(
+            article,
+            0,
+            articles.length,
+            goLiveProgressRef.current
+          ),
+          {
+            articleId: article.id,
+          }
+        )
         return
       }
 
@@ -1279,6 +1293,11 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       }
 
       if (matchedGoLiveTask) {
+        if (goLiveAwaitingNow === 'article-action' && matchedGoLiveTask !== 'help-center') {
+          markGoLiveTaskDone('help-center')
+          setArticleIndex(0)
+          articleIndexRef.current = 0
+        }
         startGoLiveTask(matchedGoLiveTask)
         return
       }
@@ -1312,14 +1331,17 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           setArticleIndex(nextIndex)
           articleIndexRef.current = nextIndex
           const nextArticle = articles[nextIndex]
-          pushAssistantReply(buildHelpCenterArticleMessage(nextArticle, nextIndex, articles.length), {
-            articleId: nextArticle.id,
-          })
-          return
-        }
-
-        if (content === SKIP_FINISH_HELP_CENTER_QUERY) {
-          completeHelpCenter(publishedCount)
+          pushAssistantReply(
+            buildHelpCenterArticleMessage(
+              nextArticle,
+              nextIndex,
+              articles.length,
+              goLiveProgressRef.current
+            ),
+            {
+              articleId: nextArticle.id,
+            }
+          )
           return
         }
       }
@@ -1329,8 +1351,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         goLiveAwaitingNow === 'ticket-reply-action' ||
         content === DRAFT_REPLY_QUERY ||
         content === 'Yes, draft a reply' ||
-        content === APPROVE_SEND_REPLY_QUERY ||
-        content === MARK_TICKET_SOLVED_QUERY
+        content === APPROVE_SEND_REPLY_QUERY
       ) {
         if (content === DRAFT_REPLY_QUERY || content === 'Yes, draft a reply') {
           setGoLiveAwaiting('ticket-reply-action')
@@ -1340,17 +1361,10 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         }
 
         if (content === APPROVE_SEND_REPLY_QUERY) {
-          setGoLiveAwaiting('ticket-reply-action')
-          goLiveAwaitingRef.current = 'ticket-reply-action'
-          pushAssistantReply(buildSampleTicketReplySentMessage())
-          return
-        }
-
-        if (content === MARK_TICKET_SOLVED_QUERY) {
           const progress = goLiveProgressRef.current
           markGoLiveTaskDone('sample-ticket')
           resetGoLiveAwaiting()
-          pushAssistantReply(buildSampleTicketSolvedMessage(progress))
+          pushAssistantReply(buildSampleTicketReplySentMessage(progress))
           return
         }
       }
@@ -1471,7 +1485,9 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
 
       if (isComparePlans) {
         resetPlanInterview()
-        pushAssistantReply(buildComparePlansMessage(recommendedPlanId))
+        pushAssistantReply(buildComparePlansMessage(recommendedPlanId), {
+          recommendedPlanId,
+        })
         return
       }
 
@@ -1678,9 +1694,15 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     publishedArticleCountRef.current = 0
     setPendingForwardEmail('')
     pendingForwardEmailRef.current = ''
+    setCardPresentationByMessage({})
   }, [saveCurrentConversation, resetPlanInterview, resetGoLiveAwaiting])
 
   const handleSuggestionClick = useCallback((text: string) => {
+    if (text === BUY_YOUR_TRIAL_QUERY) {
+      window.open(ZENDESK_BUY_TRIAL_URL, '_blank', 'noopener,noreferrer')
+      return
+    }
+
     setSuggestionsExiting(true)
     pendingSendRef.current = text
     setTimeout(() => {
@@ -1942,15 +1964,49 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
                   )}
                   {msg.widget === 'ticket-preview' && !msg.isStreaming && <CopilotTicketPreviewWidget />}
                   {msg.widget === 'go-live-recommendations' && !msg.isStreaming && (
-                    <CopilotGoLiveRecommendationsWidget
-                      progress={goLiveProgress}
-                      onSelect={(_taskId, label) => handleSuggestionClick(label)}
-                    />
+                    <>
+                      {(cardPresentationByMessage[i] ?? 'cards') === 'cards' ? (
+                        <CopilotGoLiveRecommendationsWidget
+                          progress={goLiveProgress}
+                          onSelect={(_taskId, label) => handleSuggestionClick(label)}
+                        />
+                      ) : (
+                        <CopilotGoLivePlainList
+                          progress={goLiveProgress}
+                          onSelect={(_taskId, label) => handleSuggestionClick(label)}
+                        />
+                      )}
+                      <CopilotCardVariantToggle
+                        value={cardPresentationByMessage[i] ?? 'cards'}
+                        onChange={value =>
+                          setCardPresentationByMessage(prev => ({ ...prev, [i]: value }))
+                        }
+                      />
+                    </>
                   )}
                   {msg.widget === 'plan-recommendation' && !msg.isStreaming && msg.recommendedPlanId && (
                     <>
                       <CopilotPlanCardWidget plan={getPlanById(msg.recommendedPlanId)} />
                       <PlanRecommendationLinks />
+                    </>
+                  )}
+                  {msg.widget === 'plan-overview' && !msg.isStreaming && (
+                    <>
+                      {(cardPresentationByMessage[i] ?? 'cards') === 'cards' ? (
+                        <CopilotPlanOverviewWidget recommendedPlanId={msg.recommendedPlanId} />
+                      ) : (
+                        <div style={{ marginTop: 12 }}>
+                          <Markdown components={{ a: MarkdownLink }}>
+                            {buildComparePlansPlainMarkdown(msg.recommendedPlanId)}
+                          </Markdown>
+                        </div>
+                      )}
+                      <CopilotCardVariantToggle
+                        value={cardPresentationByMessage[i] ?? 'cards'}
+                        onChange={value =>
+                          setCardPresentationByMessage(prev => ({ ...prev, [i]: value }))
+                        }
+                      />
                     </>
                   )}
                   {msg.widget === 'plan-compare' &&

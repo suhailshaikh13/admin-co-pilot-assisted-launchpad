@@ -63,12 +63,15 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText('Suite Team')).toBeVisible()
     await expect(page.getByRole('link', { name: 'View more' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Buy your trial' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Buy your trial' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Compare different plans' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Compare different plans' }).click()
     await expect(page.getByText(/quick look at current Zendesk plans/i)).toBeVisible({
       timeout: 15000,
     })
+    await expect(page.getByLabel(/Suite Team, Suggested for you/i)).toBeVisible()
+    await expect(page.getByText('Suggested for you')).toBeVisible()
     await expect(page.getByText(/compare two plans side by side/i)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Compare Suite Team and Support Team' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Help to get live quickly' })).toHaveCount(0)
@@ -112,6 +115,17 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByRole('button', { name: 'Draft a reply' })).toBeVisible({
       timeout: 15000,
     })
+    await expect(page.getByRole('button', { name: 'Mark this ticket as solved' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Draft a reply' }).click()
+    await expect(page.getByRole('button', { name: 'Approve and send reply' })).toBeVisible({
+      timeout: 15000,
+    })
+    await expect(page.getByRole('button', { name: 'Mark this ticket as solved' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Approve and send reply' }).click()
+    await expect(page.getByText(/Try a sample ticket.*complete/i)).toBeVisible({ timeout: 15000 })
+    await expect(page.getByLabel(/Try a sample ticket, Completed/i)).toBeVisible()
   })
 
   test('bring in your team uses conversational invite flow', async ({ page }) => {

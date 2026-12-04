@@ -265,29 +265,25 @@ You can also ask me to compare plans and search for specific features from the p
 [Read more: About the Zendesk Suite plan types](${ZENDESK_SUITE_PLANS_HELP_URL})`
 }
 
+export const BUY_YOUR_TRIAL_QUERY = 'Buy your trial'
+
 export function buildPlanRecommendationMessage(plan: PlanOption, _answer: string): string {
   return `**${plan.name}** is **recommended for you**, with ${plan.recommendationLead} at **${plan.priceShort}**. Share more about team size, budget, or must-have features to refine the recommendation.
 
 <widget>plan-recommendation</widget>
 
 <suggestions>
+<chip>${BUY_YOUR_TRIAL_QUERY}</chip>
 <chip>Compare different plans</chip>
 </suggestions>`
 }
 
 export function buildComparePlansMessage(recommendedPlanId?: PlanId): string {
   const recommended = recommendedPlanId ? getPlanById(recommendedPlanId) : undefined
-  const lines = ZENDESK_PLANS.map(plan => {
-    const marker = recommended?.id === plan.id ? ' (**suggested for you**)' : ''
-    return `**${plan.name}**${marker}
-${plan.summary}
-${plan.priceLabel}
-Best for: ${plan.bestFor}`
-  }).join('\n\n')
 
   return `Here is a quick look at current Zendesk plans${recommended ? `, with **${recommended.name}** marked as **suggested for you** from your answers` : ''}.
 
-${lines}
+<widget>plan-overview</widget>
 
 Review full details and current rates on the [Zendesk pricing page](${ZENDESK_PLANS_URL}).
 
@@ -296,9 +292,21 @@ To compare two plans side by side, type something like **Compare Suite Team and 
 [Read more: About the Zendesk Suite plan types](${ZENDESK_SUITE_PLANS_HELP_URL})
 
 <suggestions>
+<chip>${BUY_YOUR_TRIAL_QUERY}</chip>
 <chip>Compare Suite Team and Support Team</chip>
 <chip>Compare Suite Team and Suite Professional</chip>
 </suggestions>`
+}
+
+/** Plain plan list for reviewing the non-card compare-plans variant. */
+export function buildComparePlansPlainMarkdown(recommendedPlanId?: PlanId): string {
+  return ZENDESK_PLANS.map(plan => {
+    const marker = recommendedPlanId === plan.id ? ' (**suggested for you**)' : ''
+    return `**${plan.name}**${marker}
+${plan.summary}
+${plan.priceLabel}
+Best for: ${plan.bestFor}`
+  }).join('\n\n')
 }
 
 function headToHeadFollowUpChips(planAId: PlanId, planBId: PlanId): string[] {
@@ -344,6 +352,7 @@ Here's what each plan includes.
 <widget>plan-compare</widget>
 
 <suggestions>
+<chip>${BUY_YOUR_TRIAL_QUERY}</chip>
 ${chips.map(chip => `<chip>${chip}</chip>`).join('\n')}
 </suggestions>`,
     recommendedPlanId,

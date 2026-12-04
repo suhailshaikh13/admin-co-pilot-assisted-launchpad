@@ -58,10 +58,8 @@ export const CONNECT_SUPPORT_EMAIL_QUERY = 'Connect Support Email'
 export const BRING_IN_TEAM_QUERY = 'Bring in your team'
 export const PUBLISH_ARTICLE_QUERY = 'Publish this article'
 export const SHOW_NEXT_ARTICLE_QUERY = 'Show next article'
-export const SKIP_FINISH_HELP_CENTER_QUERY = 'Skip and finish Help center'
 export const DRAFT_REPLY_QUERY = 'Draft a reply'
 export const APPROVE_SEND_REPLY_QUERY = 'Approve and send reply'
-export const MARK_TICKET_SOLVED_QUERY = 'Mark this ticket as solved'
 
 export const FORWARD_FROM_EMAIL_QUERY = 'Forward from another email'
 export const IVE_CONNECTED_SUPPORT_EMAIL_QUERY = "I've connected support email"
@@ -152,7 +150,7 @@ Open **Agent Workspace** when you want to keep working tickets, or ask if you wa
 
   const doneLead =
     doneCount > 0
-      ? `**${doneCount}** of **${GO_LIVE_TASKS.length}** essentials are already **done**, including **Try a sample ticket**.`
+      ? `**${doneCount}** of **${GO_LIVE_TASKS.length}** essentials are already **done**.`
       : `For this walkthrough, none of them are done yet.`
 
   return `The fastest path to go live is finishing these trial essentials. ${doneLead}
@@ -162,23 +160,40 @@ Pick a step to continue, or type the name of the step you want.
 <widget>go-live-recommendations</widget>`
 }
 
+/** Plain-text checklist for reviewing the non-card go-live essentials variant. */
+export function buildGoLiveEssentialsPlainMarkdown(progress: GoLiveProgress): string {
+  return GO_LIVE_TASKS.map(task => {
+    const done = progress[progressKeyForTask(task.id)]
+    const status = done ? 'Completed' : 'Not started'
+    return `- **${task.label}** (${status}): ${task.description}`
+  }).join('\n')
+}
+
 export function buildHelpCenterArticleMessage(
   _article: HelpCenterArticle,
   index: number,
-  total: number
+  total: number,
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
 ): string {
   void _article
   const position = index + 1
   const isLast = position >= total
+  const remainingAfterHelpCenter = remainingGoLiveChips({ ...progress, helpCenter: true })
 
   return `Here is article **${position} of ${total}** drafted for **${HELP_CENTER_PREVIEW_BRAND}** on **${HELP_CENTER_PREVIEW_SITE}**. Expand the preview to read the full draft.
 
-Publish it to your Help center when it looks right${isLast ? ', or skip it to finish this step' : ', or move to the next article'}.
+Publish it to your Help center when it looks right${
+    isLast
+      ? remainingAfterHelpCenter.length > 0
+        ? ', or pick another go-live step to continue'
+        : ' to finish this step'
+      : ', or move to the next article'
+  }.
 
 <widget>article-preview</widget>
 ${chipsBlock(
   isLast
-    ? [PUBLISH_ARTICLE_QUERY, SKIP_FINISH_HELP_CENTER_QUERY]
+    ? [PUBLISH_ARTICLE_QUERY, ...remainingAfterHelpCenter]
     : [PUBLISH_ARTICLE_QUERY, SHOW_NEXT_ARTICLE_QUERY]
 )}`
 }
@@ -220,10 +235,10 @@ ${nextStepLine(remaining)}${chipsBlock(remaining)}`
 export function buildSampleTicketIntroMessage(): string {
   return `Here is a sample ticket from your trial inbox. Review the request in the preview below.
 
-Draft a reply in this chat, or mark the ticket as solved when you are ready.
+Draft a reply in this chat when you are ready.
 
 <widget>ticket-preview</widget>
-${chipsBlock([DRAFT_REPLY_QUERY, MARK_TICKET_SOLVED_QUERY])}`
+${chipsBlock([DRAFT_REPLY_QUERY])}`
 }
 
 export function buildSampleTicketReplyMessage(): string {
@@ -231,22 +246,15 @@ export function buildSampleTicketReplyMessage(): string {
 
 "${SAMPLE_TICKET.defaultReply}"
 
-Approve and send this to the customer, or mark the ticket as solved if no reply is needed.
-${chipsBlock([APPROVE_SEND_REPLY_QUERY, MARK_TICKET_SOLVED_QUERY])}`
+Approve and send this to the customer to finish **Try a sample ticket**.
+${chipsBlock([APPROVE_SEND_REPLY_QUERY])}`
 }
 
-export function buildSampleTicketReplySentMessage(): string {
-  return `The reply is posted on ticket **#${SAMPLE_TICKET.id}**.
-
-Mark the ticket as solved when the customer issue is resolved.
-${chipsBlock([MARK_TICKET_SOLVED_QUERY])}`
-}
-
-export function buildSampleTicketSolvedMessage(progress: GoLiveProgress): string {
+export function buildSampleTicketReplySentMessage(progress: GoLiveProgress): string {
   const nextProgress: GoLiveProgress = { ...progress, sampleTicket: true }
   const remaining = remainingGoLiveChips(nextProgress)
 
-  return `Ticket **#${SAMPLE_TICKET.id}** is solved. **Try a sample ticket** is complete.
+  return `The reply is posted on ticket **#${SAMPLE_TICKET.id}**. **Try a sample ticket** is complete.
 
 ${nextStepLine(remaining)}${chipsBlock(remaining)}`
 }

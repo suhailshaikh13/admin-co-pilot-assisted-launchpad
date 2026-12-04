@@ -304,11 +304,9 @@ export function getCannedResponse(message: string, businessName = 'your business
     lower === 'bring in your team' ||
     trimmed === 'Publish this article' ||
     trimmed === 'Show next article' ||
-    trimmed === 'Skip and finish Help center' ||
     trimmed === 'Draft a reply' ||
     trimmed === 'Yes, draft a reply' ||
-    trimmed === 'Approve and send reply' ||
-    trimmed === 'Mark this ticket as solved'
+    trimmed === 'Approve and send reply'
   ) {
     return undefined
   }
@@ -361,6 +359,7 @@ export type AssistantWidget =
   | 'sample-ticket'
   | 'help-center-preview'
   | 'plan-recommendation'
+  | 'plan-overview'
   | 'plan-compare'
   | 'article-preview'
   | 'ticket-preview'
@@ -383,6 +382,7 @@ export function parseAssistantPayload(text: string): {
     'sample-ticket': 'sample-ticket',
     'help-center-preview': 'help-center-preview',
     'plan-recommendation': 'plan-recommendation',
+    'plan-overview': 'plan-overview',
     'plan-compare': 'plan-compare',
     'article-preview': 'article-preview',
     'ticket-preview': 'ticket-preview',
