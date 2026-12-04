@@ -7,11 +7,12 @@ import {
 import { SAMPLE_TICKET } from './sampleTicket'
 import { isValidInviteEmail, type TeamInviteRole } from './teamInvite'
 
-export type GoLiveTaskId = 'help-center' | 'sample-ticket' | 'support-email' | 'bring-team'
+/** Copilot go-live task ids. Sample ticket first; Help center / Support email / Team follow. */
+export type GoLiveTaskId = 'sample-ticket' | 'help-center' | 'support-email' | 'bring-team'
 
 export interface GoLiveProgress {
-  helpCenter: boolean
   sampleTicket: boolean
+  helpCenter: boolean
   supportEmail: boolean
   bringTeam: boolean
 }
@@ -22,19 +23,21 @@ export type GoLiveAwaiting =
   | 'ticket-action'
   | 'ticket-reply-action'
   | 'support-email'
-  | 'invite-email'
-  | 'invite-role'
+  | 'support-email-forward-address'
+  | 'support-email-forward-confirm'
+  | 'invite-details'
 
+/** Original go-live copy, sequenced with sample ticket first. */
 export const GO_LIVE_TASKS: Array<{ id: GoLiveTaskId; label: string; description: string }> = [
-  {
-    id: 'help-center',
-    label: 'Preview Help center',
-    description: 'Review and publish starter articles for your trial',
-  },
   {
     id: 'sample-ticket',
     label: 'Try a sample ticket',
     description: 'Draft a reply and solve a practice ticket',
+  },
+  {
+    id: 'help-center',
+    label: 'Preview Help center',
+    description: 'Review and publish starter articles for your trial',
   },
   {
     id: 'support-email',
@@ -49,21 +52,39 @@ export const GO_LIVE_TASKS: Array<{ id: GoLiveTaskId; label: string; description
 ]
 
 export const GO_LIVE_QUERY = 'Help to get live quickly'
-export const PREVIEW_HELP_CENTER_QUERY = 'Preview Help center'
 export const TRY_SAMPLE_TICKET_QUERY = 'Try a sample ticket'
+export const PREVIEW_HELP_CENTER_QUERY = 'Preview Help center'
 export const CONNECT_SUPPORT_EMAIL_QUERY = 'Connect Support Email'
 export const BRING_IN_TEAM_QUERY = 'Bring in your team'
 export const PUBLISH_ARTICLE_QUERY = 'Publish this article'
 export const SHOW_NEXT_ARTICLE_QUERY = 'Show next article'
+export const SKIP_FINISH_HELP_CENTER_QUERY = 'Skip and finish Help center'
 export const DRAFT_REPLY_QUERY = 'Draft a reply'
 export const APPROVE_SEND_REPLY_QUERY = 'Approve and send reply'
 export const MARK_TICKET_SOLVED_QUERY = 'Mark this ticket as solved'
 
+export const FORWARD_FROM_EMAIL_QUERY = 'Forward from another email'
+export const IVE_CONNECTED_SUPPORT_EMAIL_QUERY = "I've connected support email"
+export const CONTINUE_EMAIL_FORWARDING_QUERY = 'Continue with email forwarding'
+export const IVE_SET_UP_FORWARDING_QUERY = "I've set up forwarding"
+export const BACK_TO_EMAIL_OPTIONS_QUERY = 'Back to email options'
+
+/** Trial Zendesk support address shown in Connect Support Email. */
+export const ZENDESK_SUPPORT_EMAIL = 'support@northwindtrading.zendesk.com'
+
+export const EMAIL_GMAIL_CONNECTOR_URL = '/admin/channels/email/gmail'
+export const EMAIL_MICROSOFT_EXCHANGE_URL = '/admin/channels/email/microsoft'
+export const EMAIL_ADVANCED_OPTIONS_URL = '/admin/channels/email'
+
 export const EMPTY_GO_LIVE_PROGRESS: GoLiveProgress = {
-  helpCenter: false,
   sampleTicket: false,
+  helpCenter: false,
   supportEmail: false,
   bringTeam: false,
+}
+
+function essentialsCountLabel(count: number): string {
+  return count === 1 ? '1 go-live essential' : `${count} go-live essentials`
 }
 
 export function getGoLiveArticles(_businessName = HELP_CENTER_PREVIEW_BRAND): HelpCenterArticle[] {
@@ -73,10 +94,10 @@ export function getGoLiveArticles(_businessName = HELP_CENTER_PREVIEW_BRAND): He
 
 export function progressKeyForTask(taskId: GoLiveTaskId): keyof GoLiveProgress {
   switch (taskId) {
-    case 'help-center':
-      return 'helpCenter'
     case 'sample-ticket':
       return 'sampleTicket'
+    case 'help-center':
+      return 'helpCenter'
     case 'support-email':
       return 'supportEmail'
     case 'bring-team':
@@ -95,29 +116,35 @@ function chipsBlock(chips: string[]): string {
   return `\n\n<suggestions>\n${chips.map(chip => `<chip>${chip}</chip>`).join('\n')}\n</suggestions>`
 }
 
-function checklistLines(progress: GoLiveProgress): string {
-  return GO_LIVE_TASKS.map(task => {
-    const done = progress[progressKeyForTask(task.id)]
-    const status = done ? 'Done' : 'Not started'
-    return `- **${task.label}** (${status}): ${task.description}`
-  }).join('\n')
+function allDoneLine(): string {
+  return `All ${essentialsCountLabel(GO_LIVE_TASKS.length)} are done. Your trial is ready for real customer conversations.`
+}
+
+function nextStepLine(remaining: string[]): string {
+  return remaining.length > 0 ? 'Next, pick another go-live step:' : allDoneLine()
 }
 
 export function buildGoLiveIntroMessage(progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS): string {
   const remaining = remainingGoLiveChips(progress)
+  const doneCount = GO_LIVE_TASKS.length - remaining.length
   const allDone = remaining.length === 0
 
   if (allDone) {
-    return `All four go-live essentials are done. Your trial is ready for real customer conversations.
+    return `${allDoneLine()}
 
 Open **Agent Workspace** when you want to keep working tickets, or ask if you want help choosing a plan.`
   }
 
-  return `The fastest path to go live is finishing these trial essentials. For this walkthrough, none of them are done yet:
+  const doneLead =
+    doneCount > 0
+      ? `**${doneCount}** of **${GO_LIVE_TASKS.length}** essentials are already **done**, including **Try a sample ticket**.`
+      : `For this walkthrough, none of them are done yet.`
 
-${checklistLines(progress)}
+  return `The fastest path to go live is finishing these trial essentials. ${doneLead}
 
-Pick a step to start, or type the name of the step you want.${chipsBlock(remaining)}`
+Pick a step to continue, or type the name of the step you want.
+
+<widget>go-live-recommendations</widget>`
 }
 
 export function buildHelpCenterArticleMessage(
@@ -135,10 +162,10 @@ Publish it to your Help center when it looks right${isLast ? ', or skip it to fi
 
 <widget>article-preview</widget>
 ${chipsBlock(
-    isLast
-      ? [PUBLISH_ARTICLE_QUERY, 'Skip and finish Help center']
-      : [PUBLISH_ARTICLE_QUERY, SHOW_NEXT_ARTICLE_QUERY]
-  )}`
+  isLast
+    ? [PUBLISH_ARTICLE_QUERY, SKIP_FINISH_HELP_CENTER_QUERY]
+    : [PUBLISH_ARTICLE_QUERY, SHOW_NEXT_ARTICLE_QUERY]
+)}`
 }
 
 export function buildArticlePublishedMessage(
@@ -172,7 +199,7 @@ export function buildHelpCenterCompleteMessage(
 
   return `**Preview Help center** is complete. ${publishLine}
 
-${remaining.length > 0 ? 'Next, pick another go-live step:' : 'All four go-live essentials are done.'}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${chipsBlock(remaining)}`
 }
 
 export function buildSampleTicketIntroMessage(): string {
@@ -206,42 +233,96 @@ export function buildSampleTicketSolvedMessage(progress: GoLiveProgress): string
 
   return `Ticket **#${SAMPLE_TICKET.id}** is solved. **Try a sample ticket** is complete.
 
-${remaining.length > 0 ? 'Next, pick another go-live step:' : 'All four go-live essentials are done.'}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${chipsBlock(remaining)}`
 }
 
 export function buildConnectSupportEmailPrompt(): string {
-  return `Share the support email address you want customers to use. For example: support@${HELP_CENTER_PREVIEW_SITE}.`
+  return `**Step 1 of 2: Turn customer emails into tickets**
+
+Connect the inbox customers already use, for example help@yourcompany.com. This doesn't change current workflows. If Zendesk isn't the right fit, the data is deleted securely.
+
+**Choose how to connect**
+
+**1. Gmail connector**
+New Gmail messages become tickets. You can also import the last 300 emails.
+[Open Gmail connector](${EMAIL_GMAIL_CONNECTOR_URL})
+
+**2. Microsoft Exchange**
+New Microsoft messages become tickets. You can also import the last 300 emails.
+[Open Microsoft Exchange](${EMAIL_MICROSOFT_EXCHANGE_URL})
+
+**3. Forward from another email**
+Forward mail from an external account into Zendesk. Continue in chat to finish setup.
+
+**4. Zendesk email**
+Share **${ZENDESK_SUPPORT_EMAIL}** with customers. Messages create tickets in Agent Workspace.
+
+[Go to advanced options](${EMAIL_ADVANCED_OPTIONS_URL})
+${chipsBlock([IVE_CONNECTED_SUPPORT_EMAIL_QUERY, CONTINUE_EMAIL_FORWARDING_QUERY])}`
 }
 
-export function buildConnectSupportEmailSuccessMessage(
-  email: string,
-  progress: GoLiveProgress
+export function buildConnectSupportEmailDoneMessage(progress: GoLiveProgress): string {
+  const nextProgress: GoLiveProgress = { ...progress, supportEmail: true }
+  const remaining = remainingGoLiveChips(nextProgress)
+
+  return `**Connect Support Email** is complete.
+
+${nextStepLine(remaining)}${chipsBlock(remaining)}`
+}
+
+export function buildForwardEmailAskAddressMessage(): string {
+  return `**Step 2 of 2: Set up email forwarding**
+
+Share the support email customers already write to, for example help@yourcompany.com.
+${chipsBlock([BACK_TO_EMAIL_OPTIONS_QUERY])}`
+}
+
+export function buildForwardEmailSetupMessage(customerEmail: string): string {
+  return `**Step 2 of 2: Set up email forwarding**
+
+1. **Enter your current support email**
+   Using **${customerEmail}**.
+
+2. **Sign in to your email account (outside Zendesk) and set up forwarding**
+   Open provider settings, find forwarding or filters, and point support mail at Zendesk.
+
+3. **Add this address as the forwarding email**
+   \`${ZENDESK_SUPPORT_EMAIL}\`
+
+When those steps are done, confirm here.
+${chipsBlock([IVE_SET_UP_FORWARDING_QUERY, BACK_TO_EMAIL_OPTIONS_QUERY])}`
+}
+
+export function buildForwardEmailCompleteMessage(
+  progress: GoLiveProgress,
+  customerEmail: string
 ): string {
   const nextProgress: GoLiveProgress = { ...progress, supportEmail: true }
   const remaining = remainingGoLiveChips(nextProgress)
 
-  return `**${email}** is connected as your support email for this trial. Inbound messages to that address create tickets in Agent Workspace.
+  return `Email forwarding is set up for **${customerEmail}**. Messages forwarded to **${ZENDESK_SUPPORT_EMAIL}** create tickets automatically.
 
 **Connect Support Email** is complete.
 
-${remaining.length > 0 ? 'Next, pick another go-live step:' : 'All four go-live essentials are done.'}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${chipsBlock(remaining)}`
 }
 
-export function buildConnectSupportEmailInvalidMessage(): string {
-  return `That does not look like a valid email address. Enter an address like support@${HELP_CENTER_PREVIEW_SITE}.`
+export function buildForwardEmailInvalidAddressMessage(): string {
+  return `That does not look like a valid email address. Enter an address like help@${HELP_CENTER_PREVIEW_SITE}.
+${chipsBlock([BACK_TO_EMAIL_OPTIONS_QUERY])}`
 }
 
-export function buildBringInTeamEmailPrompt(): string {
-  return `Share the email address of the teammate you want to invite.`
-}
+export function buildBringInTeamPrompt(): string {
+  return `Invite a teammate in one reply using this format:
 
-export function buildBringInTeamRolePrompt(email: string): string {
-  return `**${email}** is ready to invite. Which role should they have?
+\`email, role\`
 
+Example: alex@${HELP_CENTER_PREVIEW_SITE}, Agent
+
+**Roles**
 - **Admin**: full account settings access
 - **Agent**: work tickets and talk to customers
-- **Light agent**: private comments only, no public replies
-${chipsBlock(['Admin', 'Agent', 'Light agent'])}`
+- **Light agent**: private comments only, no public replies`
 }
 
 export function buildBringInTeamSuccessMessage(
@@ -256,11 +337,45 @@ export function buildBringInTeamSuccessMessage(
 
 **Bring in your team** is complete.
 
-${remaining.length > 0 ? 'Next, pick another go-live step:' : 'All four go-live essentials are done.'}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${chipsBlock(remaining)}`
 }
 
-export function buildBringInTeamInvalidEmailMessage(): string {
-  return `That does not look like a valid email address. Enter an address like alex@${HELP_CENTER_PREVIEW_SITE}.`
+export function buildBringInTeamInvalidDetailsMessage(): string {
+  return `That invite format is not valid. Reply with \`email, role\`, for example alex@${HELP_CENTER_PREVIEW_SITE}, Agent.
+
+**Roles**
+- **Admin**
+- **Agent**
+- **Light agent**`
+}
+
+export function parseBringInTeamDetails(
+  message: string
+): { email: string; role: TeamInviteRole } | null {
+  const trimmed = message.trim()
+  const commaParts = trimmed.split(',').map(part => part.trim()).filter(Boolean)
+
+  let email = ''
+  let roleText = ''
+
+  if (commaParts.length >= 2) {
+    email = commaParts[0]
+    roleText = commaParts.slice(1).join(' ').trim()
+  } else {
+    const match = trimmed.match(/^(\S+)\s+(.+)$/)
+    if (!match) return null
+    email = match[1]
+    roleText = match[2].trim()
+  }
+
+  if (!isValidInviteEmail(email)) return null
+
+  const roleLower = roleText.toLowerCase()
+  if (roleLower === 'admin') return { email, role: 'Admin' }
+  if (roleLower === 'agent') return { email, role: 'Agent' }
+  if (roleLower === 'light agent' || roleLower === 'lightagent') return { email, role: 'Light agent' }
+
+  return null
 }
 
 export function isValidSupportEmail(email: string): boolean {
@@ -269,11 +384,15 @@ export function isValidSupportEmail(email: string): boolean {
 
 export function matchGoLiveTask(message: string): GoLiveTaskId | null {
   const lower = message.trim().toLowerCase()
-  if (lower === PREVIEW_HELP_CENTER_QUERY.toLowerCase() || lower.includes('preview help center')) {
-    return 'help-center'
-  }
   if (lower === TRY_SAMPLE_TICKET_QUERY.toLowerCase() || lower.includes('sample ticket')) {
     return 'sample-ticket'
+  }
+  if (
+    lower === PREVIEW_HELP_CENTER_QUERY.toLowerCase() ||
+    lower.includes('preview help center') ||
+    lower.includes('help center')
+  ) {
+    return 'help-center'
   }
   if (
     lower === CONNECT_SUPPORT_EMAIL_QUERY.toLowerCase() ||
@@ -298,7 +417,3 @@ export function isGoLiveEntryQuery(message: string): boolean {
   )
 }
 
-export function isTeamRoleChip(message: string): message is TeamInviteRole {
-  const trimmed = message.trim()
-  return trimmed === 'Admin' || trimmed === 'Agent' || trimmed === 'Light agent'
-}

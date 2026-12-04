@@ -317,7 +317,7 @@ function App() {
         startChildren={
           <>
             <Header.Separator />
-            <Header.Button>Camera obscura</Header.Button>
+            <Header.Button>Swift Finance</Header.Button>
           </>
         }
       >
@@ -416,7 +416,7 @@ function App() {
               ref={copilotRef}
               openCount={copilotOpenCount}
               variant={isLaunchpad ? 'launchpad' : 'admin'}
-              businessName="Camera obscura"
+              businessName="Swift Finance"
               onLaunchpadProgress={setLaunchpadStage}
               onClose={() => {
                 if (isLaunchpad) return

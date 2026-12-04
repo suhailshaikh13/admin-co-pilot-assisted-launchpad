@@ -82,6 +82,8 @@ export const PLAN_RECOMMENDATION_LINKS = [
 
 interface CopilotPlanCardWidgetProps {
   plan: PlanOption
+  title?: string
+  features?: string[]
 }
 
 export function PlanRecommendationLinks() {
@@ -97,16 +99,22 @@ export function PlanRecommendationLinks() {
   )
 }
 
-export default function CopilotPlanCardWidget({ plan }: CopilotPlanCardWidgetProps) {
+export default function CopilotPlanCardWidget({
+  plan,
+  title = 'Plan',
+  features,
+}: CopilotPlanCardWidgetProps) {
+  const featureItems = features ?? plan.cardFeatures
+
   return (
-    <CopilotPreviewCard title="Plan">
+    <CopilotPreviewCard title={title}>
       <Body>
         <div>
           <PlanName>{plan.name}</PlanName>
           <Price>{plan.priceShort}</Price>
         </div>
         <FeatureList>
-          {plan.cardFeatures.map(feature => (
+          {featureItems.map(feature => (
             <li key={feature}>{feature}</li>
           ))}
         </FeatureList>

@@ -283,13 +283,23 @@ export function getCannedResponse(message: string, businessName = 'your business
     trimmed === 'Compare different plans' ||
     lower === 'compare different plans' ||
     lower === 'compare suite plans' ||
+    lower === 'compare plans' ||
+    lower === 'help me compare plans' ||
+    lower === 'help me compare different plans' ||
     (lower.includes('compare') && lower.includes('plan')) ||
+    (/\bcompare\b/.test(lower) &&
+      (/\b(support|suite)\b/.test(lower) || /\bvs\.?\b|\bversus\b/.test(lower))) ||
     trimmed === 'Preview Help center' ||
     lower === 'preview help center' ||
     trimmed === 'Try a sample ticket' ||
     lower === 'try a sample ticket' ||
     trimmed === 'Connect Support Email' ||
     lower === 'connect support email' ||
+    trimmed === 'Forward from another email' ||
+    trimmed === 'Continue with email forwarding' ||
+    trimmed === "I've connected support email" ||
+    trimmed === "I've set up forwarding" ||
+    trimmed === 'Back to email options' ||
     trimmed === 'Bring in your team' ||
     lower === 'bring in your team' ||
     trimmed === 'Publish this article' ||
@@ -351,8 +361,10 @@ export type AssistantWidget =
   | 'sample-ticket'
   | 'help-center-preview'
   | 'plan-recommendation'
+  | 'plan-compare'
   | 'article-preview'
   | 'ticket-preview'
+  | 'go-live-recommendations'
 
 export function parseAssistantPayload(text: string): {
   content: string
@@ -366,20 +378,17 @@ export function parseAssistantPayload(text: string): {
   }
   const widgetId = widgetMatch[1].trim()
   const content = withWidget.replace(widgetMatch[0], '').trimEnd()
-  const widget: AssistantWidget | undefined =
-    widgetId === 'team-invite'
-      ? 'team-invite'
-      : widgetId === 'sample-ticket'
-        ? 'sample-ticket'
-        : widgetId === 'help-center-preview'
-          ? 'help-center-preview'
-          : widgetId === 'plan-recommendation'
-            ? 'plan-recommendation'
-            : widgetId === 'article-preview'
-              ? 'article-preview'
-              : widgetId === 'ticket-preview'
-                ? 'ticket-preview'
-                : undefined
+  const widgetMap: Record<string, AssistantWidget> = {
+    'team-invite': 'team-invite',
+    'sample-ticket': 'sample-ticket',
+    'help-center-preview': 'help-center-preview',
+    'plan-recommendation': 'plan-recommendation',
+    'plan-compare': 'plan-compare',
+    'article-preview': 'article-preview',
+    'ticket-preview': 'ticket-preview',
+    'go-live-recommendations': 'go-live-recommendations',
+  }
+  const widget = widgetMap[widgetId]
   return { content, suggestions, widget }
 }
 

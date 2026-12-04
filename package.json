@@ -18,6 +18,8 @@
     "@zendesk-ui/navigation": "^1.9.1",
     "@zendesk-ui/react-components": "^0.0.0-alpha.1",
     "@zendeskgarden/css-bedrock": "^10.0.1",
+    "@zendeskgarden/react-theming": "^9.16.1",
+    "@zendeskgarden/react-typography": "^9.16.1",
     "@zendeskgarden/svg-icons": "^8.3.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
