@@ -22,19 +22,24 @@ const Canvas = styled.div`
 
 interface LaunchpadTrialCanvasProps {
   stage?: LaunchpadStage
+  /** Launchpad essential ids completed via Admin Copilot. */
+  syncedDone?: string[]
 }
 
 /**
  * Left-pane Launchpad — ported from trial-launchpad-enhancement V7/V12 checklist UI.
  * Copilot stays in the assisted shell on the right (`hideCopilot`).
  */
-export default function LaunchpadTrialCanvas({ stage = 'idle' }: LaunchpadTrialCanvasProps) {
+export default function LaunchpadTrialCanvas({
+  stage = 'idle',
+  syncedDone = [],
+}: LaunchpadTrialCanvasProps) {
   void stage
 
   return (
     <Canvas>
       <GardenThemeProvider>
-        <V7Launchpad hideCopilot />
+        <V7Launchpad hideCopilot syncedDone={syncedDone} />
       </GardenThemeProvider>
     </Canvas>
   )

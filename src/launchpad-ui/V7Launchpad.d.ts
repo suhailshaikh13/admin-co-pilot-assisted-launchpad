@@ -13,6 +13,8 @@ export interface V7LaunchpadProps {
   onAllDone?: (() => void) | null
   profile?: unknown
   initialDone?: string[] | null
+  /** Task ids marked done from Admin Copilot; merges into the essentials checklist. */
+  syncedDone?: string[] | null
   agentViewLabel?: string | null
   onViewAgent?: (() => void) | null
   extraTasks?: Array<{ after: string; task: unknown }> | null

@@ -39,6 +39,10 @@ import SearchSuggestions from './components/SearchSuggestions'
 import LaunchpadTrialCanvas from './components/LaunchpadTrialCanvas'
 import { SetupGuide } from './components/SetupGuide'
 import type { LaunchpadStage } from './launchpad/types'
+import {
+  launchpadEssentialForGoLiveTask,
+  type GoLiveTaskId,
+} from './launchpad/goLive'
 import styled from 'styled-components'
 
 const CopilotToggle = styled.button<{ $isOpen: boolean; $animateHover: boolean }>`
@@ -203,6 +207,7 @@ function App() {
   const [hovering, setHovering] = useState(false)
   const [currentPage, setCurrentPage] = useState<'home' | 'setup-guide' | 'launchpad'>('launchpad')
   const [launchpadStage, setLaunchpadStage] = useState<LaunchpadStage>('idle')
+  const [launchpadSyncedDone, setLaunchpadSyncedDone] = useState<string[]>([])
   const copilotRef = useRef<CopilotPanelHandle>(null)
   const [activeRecommendation, setActiveRecommendation] = useState<number | null>(null)
   const [drawerRec, setDrawerRec] = useState<number | null>(null)
@@ -305,6 +310,12 @@ function App() {
     setLaunchpadStage('idle')
   }, [])
 
+  const handleGoLiveTaskComplete = useCallback((taskId: GoLiveTaskId) => {
+    const essentialId = launchpadEssentialForGoLiveTask(taskId)
+    if (!essentialId) return
+    setLaunchpadSyncedDone(prev => (prev.includes(essentialId) ? prev : [...prev, essentialId]))
+  }, [])
+
   const isLaunchpad = currentPage === 'launchpad'
 
   return (
@@ -370,7 +381,7 @@ function App() {
           <HomeContentWrapper $roundedRight={copilotOpen} $hidden={copilotFullscreen && !isLaunchpad}>
             <ScrollArea>
               {isLaunchpad ? (
-                <LaunchpadTrialCanvas stage={launchpadStage} />
+                <LaunchpadTrialCanvas stage={launchpadStage} syncedDone={launchpadSyncedDone} />
               ) : (
                 <>
                   <HomeContent>
@@ -418,6 +429,7 @@ function App() {
               variant={isLaunchpad ? 'launchpad' : 'admin'}
               businessName="Swift Finance"
               onLaunchpadProgress={setLaunchpadStage}
+              onGoLiveTaskComplete={handleGoLiveTaskComplete}
               onClose={() => {
                 if (isLaunchpad) return
                 setCopilotOpen(false)

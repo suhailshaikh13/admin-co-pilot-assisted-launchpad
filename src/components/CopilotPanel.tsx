@@ -847,6 +847,8 @@ interface CopilotPanelProps {
   onToggleFullscreen?: () => void
   variant?: 'admin' | 'launchpad'
   onLaunchpadProgress?: (stage: LaunchpadStage) => void
+  /** Fired when a go-live task completes so the left Launchpad can mark the twin essential done. */
+  onGoLiveTaskComplete?: (taskId: GoLiveTaskId) => void
   businessName?: string
 }
 
@@ -859,6 +861,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   onToggleFullscreen,
   variant = 'admin',
   onLaunchpadProgress: _onLaunchpadProgress,
+  onGoLiveTaskComplete,
   businessName = 'your business',
 }, ref) {
   void _onLaunchpadProgress
@@ -1060,19 +1063,23 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     goLiveAwaitingRef.current = null
   }, [])
 
-  const markGoLiveTaskDone = useCallback((taskId: GoLiveTaskId) => {
-    setGoLiveProgress(prev => {
-      const next = {
-        ...prev,
-        sampleTicket: taskId === 'sample-ticket' ? true : prev.sampleTicket,
-        helpCenter: taskId === 'help-center' ? true : prev.helpCenter,
-        supportEmail: taskId === 'support-email' ? true : prev.supportEmail,
-        bringTeam: taskId === 'bring-team' ? true : prev.bringTeam,
-      }
-      goLiveProgressRef.current = next
-      return next
-    })
-  }, [])
+  const markGoLiveTaskDone = useCallback(
+    (taskId: GoLiveTaskId) => {
+      setGoLiveProgress(prev => {
+        const next = {
+          ...prev,
+          sampleTicket: taskId === 'sample-ticket' ? true : prev.sampleTicket,
+          helpCenter: taskId === 'help-center' ? true : prev.helpCenter,
+          supportEmail: taskId === 'support-email' ? true : prev.supportEmail,
+          bringTeam: taskId === 'bring-team' ? true : prev.bringTeam,
+        }
+        goLiveProgressRef.current = next
+        return next
+      })
+      onGoLiveTaskComplete?.(taskId)
+    },
+    [onGoLiveTaskComplete]
+  )
 
   const pushAssistantReply = useCallback(
     (

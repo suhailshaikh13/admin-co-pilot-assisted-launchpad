@@ -1974,6 +1974,8 @@ export function V7Launchpad({
   profile = null,
   /** Task ids already finished before the user lands (V11 sets these up in onboarding). */
   initialDone = null,
+  /** Task ids marked done from Admin Copilot; merges into the essentials checklist. */
+  syncedDone = null,
   /** Label for the AI agent action once the agent exists, e.g. "View AI agent". */
   agentViewLabel = null,
   /** Opens the host's own agent chat instead of the built-in modal. */
@@ -2040,6 +2042,33 @@ export function V7Launchpad({
     setCompletedMap((prev) => ({ ...prev, 'sample-ticket': true }));
     setSelectedId('ai-agent');
   }, [showFirstTaskDone, topSectionReady]);
+
+  useEffect(() => {
+    if (!syncedDone?.length) return;
+
+    const newlyDone = syncedDone.filter((id) => !completedMapRef.current[id]);
+    if (!newlyDone.length) return;
+
+    const lastId = newlyDone[newlyDone.length - 1];
+    setWipingId(lastId);
+    setCompletedMap((prev) => {
+      const next = { ...prev };
+      newlyDone.forEach((id) => {
+        next[id] = true;
+      });
+      return next;
+    });
+
+    window.clearTimeout(advanceTimerRef.current);
+    advanceTimerRef.current = window.setTimeout(() => {
+      const done = { ...completedMapRef.current };
+      newlyDone.forEach((id) => {
+        done[id] = true;
+      });
+      const next = tasks.find((task) => !done[task.id]);
+      if (next) setSelectedId(next.id);
+    }, DONE_WIPE_MS);
+  }, [syncedDone, tasks]);
 
   const openRowDone = selectedId ? isTaskDone(selectedId) : false;
 

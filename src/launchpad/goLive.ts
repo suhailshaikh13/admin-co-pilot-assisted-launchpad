@@ -83,6 +83,21 @@ export const EMPTY_GO_LIVE_PROGRESS: GoLiveProgress = {
   bringTeam: false,
 }
 
+/**
+ * Copilot go-live task → left Launchpad essential id.
+ * Preview Help center ↔ Add to your knowledge base; sample ticket and team match 1:1.
+ * Connect Support Email has no Launchpad twin in this prototype.
+ */
+export const GO_LIVE_TO_LAUNCHPAD_ESSENTIAL: Partial<Record<GoLiveTaskId, string>> = {
+  'sample-ticket': 'sample-ticket',
+  'help-center': 'knowledge',
+  'bring-team': 'team',
+}
+
+export function launchpadEssentialForGoLiveTask(taskId: GoLiveTaskId): string | null {
+  return GO_LIVE_TO_LAUNCHPAD_ESSENTIAL[taskId] ?? null
+}
+
 function essentialsCountLabel(count: number): string {
   return count === 1 ? '1 go-live essential' : `${count} go-live essentials`
 }
