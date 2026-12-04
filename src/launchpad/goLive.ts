@@ -310,7 +310,7 @@ export function buildForwardEmailSetupMessage(customerEmail: string): string {
    Open provider settings, find forwarding or filters, and point support mail at Zendesk.
 
 3. **Add this address as the forwarding email**
-   \`${ZENDESK_SUPPORT_EMAIL}\`
+   **${ZENDESK_SUPPORT_EMAIL}**
 
 When those steps are done, confirm here.
 ${chipsBlock([IVE_SET_UP_FORWARDING_QUERY, BACK_TO_EMAIL_OPTIONS_QUERY])}`
