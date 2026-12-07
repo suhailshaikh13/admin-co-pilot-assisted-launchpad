@@ -46,6 +46,7 @@ import {
   type PlanId,
 } from '../launchpad/choosePlan'
 import {
+  APPROVE_SEND_INVITE_QUERY,
   APPROVE_SEND_REPLY_QUERY,
   BACK_TO_EMAIL_OPTIONS_QUERY,
   BRING_IN_TEAM_QUERY,
@@ -61,6 +62,7 @@ import {
   SHOW_NEXT_ARTICLE_QUERY,
   TRY_SAMPLE_TICKET_QUERY,
   buildArticlePublishedMessage,
+  buildBringInTeamConfirmMessage,
   buildBringInTeamInvalidDetailsMessage,
   buildBringInTeamPrompt,
   buildBringInTeamSuccessMessage,
@@ -85,6 +87,7 @@ import {
   type GoLiveProgress,
   type GoLiveTaskId,
 } from '../launchpad/goLive'
+import type { TeamInviteRole } from '../launchpad/teamInvite'
 import { isChoosePlanQuery } from '../services/bedrock'
 
 interface Message {
@@ -909,6 +912,11 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const publishedArticleCountRef = useRef(0)
   const [pendingForwardEmail, setPendingForwardEmail] = useState('')
   const pendingForwardEmailRef = useRef('')
+  const [pendingInvite, setPendingInvite] = useState<{
+    email: string
+    role: TeamInviteRole
+  } | null>(null)
+  const pendingInviteRef = useRef<{ email: string; role: TeamInviteRole } | null>(null)
 
   useEffect(() => {
     goLiveProgressRef.current = goLiveProgress
@@ -929,6 +937,10 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   useEffect(() => {
     pendingForwardEmailRef.current = pendingForwardEmail
   }, [pendingForwardEmail])
+
+  useEffect(() => {
+    pendingInviteRef.current = pendingInvite
+  }, [pendingInvite])
 
 
   const isConversation = messages.length > 0
@@ -1168,6 +1180,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       content === DRAFT_REPLY_QUERY ||
       content === 'Yes, draft a reply' ||
       content === APPROVE_SEND_REPLY_QUERY ||
+      content === APPROVE_SEND_INVITE_QUERY ||
       content === PREVIEW_HELP_CENTER_QUERY ||
       content === TRY_SAMPLE_TICKET_QUERY ||
       content === CONNECT_SUPPORT_EMAIL_QUERY ||
@@ -1249,6 +1262,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         return
       }
 
+      setPendingInvite(null)
+      pendingInviteRef.current = null
       setGoLiveAwaiting('invite-details')
       goLiveAwaitingRef.current = 'invite-details'
       pushAssistantReply(buildBringInTeamPrompt())
@@ -1268,6 +1283,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         publishedArticleCountRef.current = 0
         setPendingForwardEmail('')
         pendingForwardEmailRef.current = ''
+        setPendingInvite(null)
+        pendingInviteRef.current = null
         pushAssistantReply(buildGoLiveIntroMessage(EMPTY_GO_LIVE_PROGRESS))
         return
       }
@@ -1422,12 +1439,43 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           pushAssistantReply(buildBringInTeamInvalidDetailsMessage())
           return
         }
-        const progress = goLiveProgressRef.current
-        markGoLiveTaskDone('bring-team')
-        resetGoLiveAwaiting()
-        pushAssistantReply(
-          buildBringInTeamSuccessMessage(details.email, details.role, progress)
-        )
+        setPendingInvite(details)
+        pendingInviteRef.current = details
+        setGoLiveAwaiting('invite-confirm')
+        goLiveAwaitingRef.current = 'invite-confirm'
+        pushAssistantReply(buildBringInTeamConfirmMessage(details.email, details.role))
+        return
+      }
+
+      if (goLiveAwaitingNow === 'invite-confirm') {
+        if (content === APPROVE_SEND_INVITE_QUERY) {
+          const invite = pendingInviteRef.current
+          if (!invite) {
+            setGoLiveAwaiting('invite-details')
+            goLiveAwaitingRef.current = 'invite-details'
+            pushAssistantReply(buildBringInTeamPrompt())
+            return
+          }
+          const progress = goLiveProgressRef.current
+          markGoLiveTaskDone('bring-team')
+          resetGoLiveAwaiting()
+          setPendingInvite(null)
+          pendingInviteRef.current = null
+          pushAssistantReply(
+            buildBringInTeamSuccessMessage(invite.email, invite.role, progress)
+          )
+          return
+        }
+
+        const details = parseBringInTeamDetails(content)
+        if (details) {
+          setPendingInvite(details)
+          pendingInviteRef.current = details
+          pushAssistantReply(buildBringInTeamConfirmMessage(details.email, details.role))
+          return
+        }
+
+        pushAssistantReply(buildBringInTeamInvalidDetailsMessage())
         return
       }
 
@@ -1662,6 +1710,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     publishedArticleCountRef.current = 0
     setPendingForwardEmail('')
     pendingForwardEmailRef.current = ''
+    setPendingInvite(null)
+    pendingInviteRef.current = null
     setCardPresentationByMessage({})
     setRecommendedPlanId(undefined)
   }, [saveCurrentConversation, resetGoLiveAwaiting])

@@ -37,10 +37,10 @@ test.describe('Launchpad trial experience', () => {
     await page.getByRole('button', { name: /Preview Help center, Not started/i }).click()
     await expect(page.getByText(/article 1 of 3/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Shipping and delivery for Northwind Trading')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Publish this article' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Approve and publish' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show next article' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Publish this article' }).click()
+    await page.getByRole('button', { name: 'Approve and publish' }).click()
     await expect(page.getByText(/is published on your Help center/i)).toBeVisible({
       timeout: 15000,
     })
@@ -111,12 +111,12 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByRole('button', { name: 'Mark this ticket as solved' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Draft a reply' }).click()
-    await expect(page.getByRole('button', { name: 'Approve and send reply' })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'Approve and send' })).toBeVisible({
       timeout: 15000,
     })
     await expect(page.getByRole('button', { name: 'Mark this ticket as solved' })).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Approve and send reply' }).click()
+    await page.getByRole('button', { name: 'Approve and send' }).click()
     await expect(page.getByText(/Try a sample ticket.*complete/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByLabel(/Try a sample ticket, Completed/i)).toBeVisible()
   })
@@ -137,6 +137,8 @@ test.describe('Launchpad trial experience', () => {
     await input.fill('alex@swiftfinance.io, Agent')
     await page.getByRole('button', { name: 'Send' }).click()
 
+    await expect(page.getByText(/Ready to invite/i)).toBeVisible({ timeout: 15000 })
+    await page.getByRole('button', { name: 'Approve and send invite' }).click()
     await expect(page.getByText(/Invite sent to/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText(/Bring in your team.*complete/i)).toBeVisible()
   })

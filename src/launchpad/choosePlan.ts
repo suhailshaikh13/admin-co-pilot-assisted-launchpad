@@ -272,10 +272,9 @@ export function buildComparePlansMessage(recommendedPlanId?: PlanId): string {
 
 <widget>plan-overview</widget>
 
-Review full details and current rates on the [Zendesk pricing page](${ZENDESK_PLANS_URL}).
-
 To compare two plans side by side, type something like **Compare Suite Team and Support Team**.
 
+[Zendesk pricing page](${ZENDESK_PLANS_URL})
 [Read more: About the Zendesk Suite plan types](${ZENDESK_SUITE_PLANS_HELP_URL})
 
 <suggestions>
@@ -289,9 +288,7 @@ export function buildComparePlansPlainMarkdown(recommendedPlanId?: PlanId): stri
   return ZENDESK_PLANS.map(plan => {
     const marker = recommendedPlanId === plan.id ? ' (**suggested for you**)' : ''
     return `**${plan.name}**${marker}
-${plan.summary}
-${plan.priceLabel}
-Best for: ${plan.bestFor}`
+${plan.priceLabel}`
   }).join('\n\n')
 }
 

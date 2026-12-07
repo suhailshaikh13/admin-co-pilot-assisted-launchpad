@@ -297,16 +297,17 @@ export function getCannedResponse(message: string, businessName = 'your business
     lower === 'connect support email' ||
     trimmed === 'Forward from another email' ||
     trimmed === 'Continue with email forwarding' ||
-    trimmed === "I've connected support email" ||
-    trimmed === "I've set up forwarding" ||
+    trimmed === 'Confirm connection' ||
+    trimmed === 'Approve and finish forwarding' ||
     trimmed === 'Back to email options' ||
     trimmed === 'Bring in your team' ||
     lower === 'bring in your team' ||
-    trimmed === 'Publish this article' ||
+    trimmed === 'Approve and publish' ||
     trimmed === 'Show next article' ||
     trimmed === 'Draft a reply' ||
     trimmed === 'Yes, draft a reply' ||
-    trimmed === 'Approve and send reply'
+    trimmed === 'Approve and send' ||
+    trimmed === 'Approve and send invite'
   ) {
     return undefined
   }

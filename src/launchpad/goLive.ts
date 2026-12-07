@@ -26,6 +26,7 @@ export type GoLiveAwaiting =
   | 'support-email-forward-address'
   | 'support-email-forward-confirm'
   | 'invite-details'
+  | 'invite-confirm'
 
 /** Original go-live copy, sequenced with sample ticket first. */
 export const GO_LIVE_TASKS: Array<{ id: GoLiveTaskId; label: string; description: string }> = [
@@ -56,15 +57,16 @@ export const TRY_SAMPLE_TICKET_QUERY = 'Try a sample ticket'
 export const PREVIEW_HELP_CENTER_QUERY = 'Preview Help center'
 export const CONNECT_SUPPORT_EMAIL_QUERY = 'Connect Support Email'
 export const BRING_IN_TEAM_QUERY = 'Bring in your team'
-export const PUBLISH_ARTICLE_QUERY = 'Publish this article'
+export const PUBLISH_ARTICLE_QUERY = 'Approve and publish'
 export const SHOW_NEXT_ARTICLE_QUERY = 'Show next article'
 export const DRAFT_REPLY_QUERY = 'Draft a reply'
-export const APPROVE_SEND_REPLY_QUERY = 'Approve and send reply'
+export const APPROVE_SEND_REPLY_QUERY = 'Approve and send'
+export const APPROVE_SEND_INVITE_QUERY = 'Approve and send invite'
 
 export const FORWARD_FROM_EMAIL_QUERY = 'Forward from another email'
-export const IVE_CONNECTED_SUPPORT_EMAIL_QUERY = "I've connected support email"
+export const IVE_CONNECTED_SUPPORT_EMAIL_QUERY = 'Confirm connection'
 export const CONTINUE_EMAIL_FORWARDING_QUERY = 'Continue with email forwarding'
-export const IVE_SET_UP_FORWARDING_QUERY = "I've set up forwarding"
+export const IVE_SET_UP_FORWARDING_QUERY = 'Approve and finish forwarding'
 export const BACK_TO_EMAIL_OPTIONS_QUERY = 'Back to email options'
 
 /** Trial Zendesk support address shown in Connect Support Email. */
@@ -182,7 +184,7 @@ export function buildHelpCenterArticleMessage(
 
   return `Here is article **${position} of ${total}** drafted for **${HELP_CENTER_PREVIEW_BRAND}** on **${HELP_CENTER_PREVIEW_SITE}**. Expand the preview to read the full draft.
 
-Publish it to your Help center when it looks right${
+Review the draft below. Approve and publish when it looks right${
     isLast
       ? remainingAfterHelpCenter.length > 0
         ? ', or pick another go-live step to continue'
@@ -246,7 +248,7 @@ export function buildSampleTicketReplyMessage(): string {
 
 "${SAMPLE_TICKET.defaultReply}"
 
-Approve and send this to the customer to finish **Try a sample ticket**.
+Review the draft, then approve and send to finish **Try a sample ticket**.
 ${chipsBlock([APPROVE_SEND_REPLY_QUERY])}`
 }
 
@@ -268,11 +270,9 @@ Connect the inbox customers already use, for example help@yourcompany.com. This 
 
 **1. Gmail connector**
 New Gmail messages become tickets. You can also import the last 300 emails.
-[Open Gmail connector](${EMAIL_GMAIL_CONNECTOR_URL})
 
 **2. Microsoft Exchange**
 New Microsoft messages become tickets. You can also import the last 300 emails.
-[Open Microsoft Exchange](${EMAIL_MICROSOFT_EXCHANGE_URL})
 
 **3. Forward from another email**
 Forward mail from an external account into Zendesk. Continue in chat to finish setup.
@@ -280,6 +280,10 @@ Forward mail from an external account into Zendesk. Continue in chat to finish s
 **4. Zendesk email**
 Share **${ZENDESK_SUPPORT_EMAIL}** with customers. Messages create tickets in Agent Workspace.
 
+After you finish setup in Admin Center, confirm the connection here.
+
+[Open Gmail connector](${EMAIL_GMAIL_CONNECTOR_URL})
+[Open Microsoft Exchange](${EMAIL_MICROSOFT_EXCHANGE_URL})
 [Go to advanced options](${EMAIL_ADVANCED_OPTIONS_URL})
 ${chipsBlock([IVE_CONNECTED_SUPPORT_EMAIL_QUERY, CONTINUE_EMAIL_FORWARDING_QUERY])}`
 }
@@ -312,7 +316,7 @@ export function buildForwardEmailSetupMessage(customerEmail: string): string {
 3. **Add this address as the forwarding email**
    **${ZENDESK_SUPPORT_EMAIL}**
 
-When those steps are done, confirm here.
+When those steps are done, approve to finish forwarding.
 ${chipsBlock([IVE_SET_UP_FORWARDING_QUERY, BACK_TO_EMAIL_OPTIONS_QUERY])}`
 }
 
@@ -346,6 +350,13 @@ Example: alex@${HELP_CENTER_PREVIEW_SITE}, Agent
 - **Admin**: full account settings access
 - **Agent**: work tickets and talk to customers
 - **Light agent**: private comments only, no public replies`
+}
+
+export function buildBringInTeamConfirmMessage(email: string, role: TeamInviteRole): string {
+  return `Ready to invite **${email}** as **${role}**.
+
+Approve and send the invite when this looks right.
+${chipsBlock([APPROVE_SEND_INVITE_QUERY])}`
 }
 
 export function buildBringInTeamSuccessMessage(

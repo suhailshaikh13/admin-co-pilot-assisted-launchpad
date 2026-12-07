@@ -61,15 +61,6 @@ const Title = styled.p`
   color: #2f3130;
 `
 
-const Subtitle = styled.p`
-  margin: 0;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 20px;
-  letter-spacing: -0.154px;
-  color: #646864;
-`
-
 const Meta = styled.p`
   margin: 4px 0 0;
   font-size: 14px;
@@ -130,9 +121,7 @@ export default function CopilotPlanOverviewWidget({
               <Content>
                 <Copy>
                   <Title>{plan.name}</Title>
-                  <Subtitle>{plan.summary}</Subtitle>
                   <Meta>{plan.priceLabel}</Meta>
-                  <Meta>Best for: {plan.bestFor}</Meta>
                 </Copy>
                 {suggested && (
                   <TagRow>
