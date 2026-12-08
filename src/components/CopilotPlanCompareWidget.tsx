@@ -51,12 +51,8 @@ export default function CopilotPlanCompareWidget({
 
   return (
     <Root>
-      <CopilotPlanCardWidget
-        plan={primary}
-        title="Recommended plan"
-        features={primary.compareIncludes}
-      />
-      <CopilotPlanCardWidget plan={secondary} features={secondary.compareIncludes} />
+      <CopilotPlanCardWidget plan={primary} title="Recommended plan" />
+      <CopilotPlanCardWidget plan={secondary} />
       <Summary>
         <SummaryLine>
           Select <strong>{primary.name}</strong> {primary.selectIf}.

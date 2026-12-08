@@ -30,20 +30,6 @@ const Price = styled.p`
   color: #646864;
 `
 
-const FeatureList = styled.ul`
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-
-  li {
-    font-size: 14px;
-    line-height: 20px;
-    color: #2f3130;
-  }
-`
-
 const ActionLinks = styled.div`
   display: flex;
   flex-direction: column;
@@ -83,7 +69,6 @@ export const PLAN_RECOMMENDATION_LINKS = [
 interface CopilotPlanCardWidgetProps {
   plan: PlanOption
   title?: string
-  features?: string[]
 }
 
 export function PlanRecommendationLinks() {
@@ -102,10 +87,7 @@ export function PlanRecommendationLinks() {
 export default function CopilotPlanCardWidget({
   plan,
   title = 'Plan',
-  features,
 }: CopilotPlanCardWidgetProps) {
-  const featureItems = features ?? plan.cardFeatures
-
   return (
     <CopilotPreviewCard title={title}>
       <Body>
@@ -113,11 +95,6 @@ export default function CopilotPlanCardWidget({
           <PlanName>{plan.name}</PlanName>
           <Price>{plan.priceShort}</Price>
         </div>
-        <FeatureList>
-          {featureItems.map(feature => (
-            <li key={feature}>{feature}</li>
-          ))}
-        </FeatureList>
       </Body>
     </CopilotPreviewCard>
   )
