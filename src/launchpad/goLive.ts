@@ -145,11 +145,10 @@ function chipsBlock(chips: string[]): string {
   return `\n\n<suggestions>\n${chips.map(chip => `<chip>${chip}</chip>`).join('\n')}\n</suggestions>`
 }
 
-const CHOOSE_PLAN_ESCAPE_QUERY = 'Help me choose a plan'
-
 /**
- * Forward action (when any) + way back to the checklist + escape to choose-a-plan.
- * Nested steps can pass a local back (for example email options).
+ * Max two chips: one forward action + one way back.
+ * Back defaults to the go-live checklist. Nested steps can pass a local back.
+ * Plan switching lives on the checklist itself, not mid-step.
  */
 export function withFlowChips(
   primary: string[],
@@ -158,14 +157,12 @@ export function withFlowChips(
   options?: { back?: string }
 ): string {
   const back = options?.back ?? SHOW_GO_LIVE_STEPS_QUERY
-  const nextFromPrimary = primary.find(chip => chip !== back && chip !== CHOOSE_PLAN_ESCAPE_QUERY)
+  const nextFromPrimary = primary.find(chip => chip !== back)
   // Completions pass no currentTaskId so the first remaining step becomes "next".
-  // Mid-step waits (typed input) only show exit chips.
+  // Mid-step waits (typed input) only show the back/exit chip.
   const nextFromRemaining =
     !nextFromPrimary && !currentTaskId
-      ? remainingGoLiveChips(progress).find(
-          label => label !== back && label !== CHOOSE_PLAN_ESCAPE_QUERY
-        )
+      ? remainingGoLiveChips(progress).find(label => label !== back)
       : undefined
   const next = nextFromPrimary ?? nextFromRemaining
 
@@ -176,10 +173,7 @@ export function withFlowChips(
   if (back && back !== next) {
     chips.push(back)
   }
-  if (!chips.includes(CHOOSE_PLAN_ESCAPE_QUERY)) {
-    chips.push(CHOOSE_PLAN_ESCAPE_QUERY)
-  }
-  return chipsBlock(chips.slice(0, 3))
+  return chipsBlock(chips.slice(0, 2))
 }
 
 function allDoneLine(): string {
@@ -216,7 +210,11 @@ Open **Agent Workspace** when you want to keep working tickets, or ask if you wa
 
 Pick a step to continue, or type the name of the step you want.
 
-<widget>go-live-recommendations</widget>`
+<widget>go-live-recommendations</widget>
+
+<suggestions>
+<chip>Help me choose a plan</chip>
+</suggestions>`
 }
 
 export function buildHelpCenterArticleMessage(
@@ -333,18 +331,14 @@ Forward mail from an external account into Zendesk. Continue in chat to finish s
 **4. Zendesk email**
 Share **${ZENDESK_SUPPORT_EMAIL}** with customers. Messages create tickets in Agent Workspace.
 
-Use the Admin Center links below to finish setup. To forward from another email instead, reply **${CONTINUE_EMAIL_FORWARDING_QUERY}**. Or open the go-live checklist, or switch to choosing a plan.
+Use the Admin Center links below to finish setup. To forward from another email instead, reply **${CONTINUE_EMAIL_FORWARDING_QUERY}**. Or open the go-live checklist to pick another step.
 
 [Open Gmail connector](${EMAIL_GMAIL_CONNECTOR_URL})
 
 [Open Microsoft Exchange](${EMAIL_MICROSOFT_EXCHANGE_URL})
 
 [Go to advanced options](${EMAIL_ADVANCED_OPTIONS_URL})
-
-<suggestions>
-<chip>${SHOW_GO_LIVE_STEPS_QUERY}</chip>
-<chip>Help me choose a plan</chip>
-</suggestions>`
+${withFlowChips([], progress, 'support-email')}`
 }
 
 export function buildConnectSupportEmailDoneMessage(progress: GoLiveProgress): string {

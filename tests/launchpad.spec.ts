@@ -13,7 +13,7 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText('Add to your knowledge base')).toBeVisible()
     await expect(page.getByText('Try a real ticket')).toBeVisible()
     await expect(page.getByText('Bring in your team').first()).toBeVisible()
-    await expect(page.getByText('Launch your trial')).toBeVisible()
+    await expect(page.getByText('How can I help?')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Help to get live quickly' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
   })
@@ -31,13 +31,14 @@ test.describe('Launchpad trial experience', () => {
     await expect(
       page.getByRole('button', { name: /Bring in your team, Not started/i })
     ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
 
     await page.getByRole('button', { name: /Preview Help center, Not started/i }).click()
     await expect(page.getByText(/article 1 of 3/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Shipping and delivery for Northwind Trading')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Approve and publish' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Approve and publish' }).click()
@@ -140,7 +141,7 @@ test.describe('Launchpad trial experience', () => {
       timeout: 15000,
     })
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Show go-live steps' }).click()
@@ -149,6 +150,7 @@ test.describe('Launchpad trial experience', () => {
     await expect(
       page.getByRole('button', { name: /Preview Help center, Not started/i })
     ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
   })
 
   test('completed go-live steps stay completed when reopening the checklist', async ({ page }) => {
@@ -189,7 +191,7 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText(/Invite a teammate in one reply/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText(/email, role/i)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toHaveCount(0)
 
     const input = page.getByPlaceholder('Ask admin copilot')
     await input.fill('alex@swiftfinance.io, Agent')
