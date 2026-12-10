@@ -145,9 +145,10 @@ function chipsBlock(chips: string[]): string {
   return `\n\n<suggestions>\n${chips.map(chip => `<chip>${chip}</chip>`).join('\n')}\n</suggestions>`
 }
 
+const CHOOSE_PLAN_ESCAPE_QUERY = 'Help me choose a plan'
+
 /**
- * Keep suggestion load light: one forward action + one way back.
- * Back defaults to the go-live checklist so people can jump without scrolling.
+ * Forward action (when any) + way back to the checklist + escape to choose-a-plan.
  * Nested steps can pass a local back (for example email options).
  */
 export function withFlowChips(
@@ -157,12 +158,14 @@ export function withFlowChips(
   options?: { back?: string }
 ): string {
   const back = options?.back ?? SHOW_GO_LIVE_STEPS_QUERY
-  const nextFromPrimary = primary.find(chip => chip !== back)
+  const nextFromPrimary = primary.find(chip => chip !== back && chip !== CHOOSE_PLAN_ESCAPE_QUERY)
   // Completions pass no currentTaskId so the first remaining step becomes "next".
-  // Mid-step waits (typed input) only show the back/exit chip.
+  // Mid-step waits (typed input) only show exit chips.
   const nextFromRemaining =
     !nextFromPrimary && !currentTaskId
-      ? remainingGoLiveChips(progress).find(label => label !== back)
+      ? remainingGoLiveChips(progress).find(
+          label => label !== back && label !== CHOOSE_PLAN_ESCAPE_QUERY
+        )
       : undefined
   const next = nextFromPrimary ?? nextFromRemaining
 
@@ -173,7 +176,10 @@ export function withFlowChips(
   if (back && back !== next) {
     chips.push(back)
   }
-  return chipsBlock(chips.slice(0, 2))
+  if (!chips.includes(CHOOSE_PLAN_ESCAPE_QUERY)) {
+    chips.push(CHOOSE_PLAN_ESCAPE_QUERY)
+  }
+  return chipsBlock(chips.slice(0, 3))
 }
 
 function allDoneLine(): string {

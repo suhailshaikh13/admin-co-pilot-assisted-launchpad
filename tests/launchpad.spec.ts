@@ -37,6 +37,7 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText('Shipping and delivery for Northwind Trading')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Approve and publish' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Approve and publish' }).click()
@@ -139,6 +140,7 @@ test.describe('Launchpad trial experience', () => {
       timeout: 15000,
     })
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Show go-live steps' }).click()
@@ -186,6 +188,8 @@ test.describe('Launchpad trial experience', () => {
 
     await expect(page.getByText(/Invite a teammate in one reply/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText(/email, role/i)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toBeVisible()
 
     const input = page.getByPlaceholder('Ask admin copilot')
     await input.fill('alex@swiftfinance.io, Agent')
