@@ -242,14 +242,6 @@ const Content = styled.div`
   margin: 0 auto;
 `
 
-const TitleBlock = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  position: relative;
-  z-index: 1;
-`
-
 const Title = styled.div`
   display: flex;
   flex-direction: row;
@@ -1917,19 +1909,10 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         <>
           <AuroraGlow isFullscreen={isFullscreen} />
           <Content>
-            <TitleBlock>
-              <Title>
-                <SparkleIcon />
-                <Heading>
-                  {variant === 'launchpad' ? 'Launch your trial' : 'How can I help?'}
-                </Heading>
-              </Title>
-              {variant === 'launchpad' && (
-                <DisclaimerText style={{ textAlign: 'left', maxWidth: '100%', margin: 0 }}>
-                  Pick a starting point. Copilot guides the flow and updates the Launchpad preview on the left.
-                </DisclaimerText>
-              )}
-            </TitleBlock>
+            <Title>
+              <SparkleIcon />
+              <Heading>How can I help?</Heading>
+            </Title>
             <Suggestions key={openCount} $exiting={suggestionsExiting}>
               {variant === 'launchpad' ? (
                 <>
