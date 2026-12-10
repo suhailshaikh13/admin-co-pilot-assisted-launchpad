@@ -1305,7 +1305,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
 
       if (goLiveAwaitingNow === 'article-action') {
         const index = articleIndexRef.current
-        const article = articles[index]
         const publishedCount = publishedArticleCountRef.current
         const progress = goLiveProgressRef.current
 
