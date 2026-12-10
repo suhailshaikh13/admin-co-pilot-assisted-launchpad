@@ -2,39 +2,26 @@ import styled from 'styled-components'
 import { ZENDESK_PLANS, type PlanId } from '../launchpad/choosePlan'
 
 const List = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 12px;
   width: 100%;
-  border: 1px solid #dedddb;
-  border-radius: 16px;
-  overflow: hidden;
-  background: #fff;
 `
 
 const Card = styled.div<{ $suggested?: boolean }>`
   display: flex;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  text-align: left;
-  background: ${({ $suggested }) => ($suggested ? '#f5f8ff' : '#fff')};
-
-  & + & {
-    border-top: 1px solid #eae8e7;
-  }
-`
-
-const Row = styled.div`
-  display: flex;
-  flex-direction: row;
   align-items: center;
   gap: 12px;
   width: 100%;
+  min-width: 0;
+  margin: 0;
   padding: 20px;
-  position: relative;
-  z-index: 1;
   box-sizing: border-box;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #eae9e8;
+  border-radius: 12px;
 `
 
 const Content = styled.div`
@@ -62,7 +49,7 @@ const Title = styled.p`
 `
 
 const Meta = styled.p`
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
@@ -83,14 +70,14 @@ const SuggestedTag = styled.span`
   justify-content: center;
   box-sizing: border-box;
   height: 20px;
-  padding: 0 8px;
+  padding: 2px 8px;
   border-radius: 16px;
-  background: #e4e8f6;
+  background: #eae9e8;
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   letter-spacing: -0.0004px;
-  color: #304073;
+  color: #2f3130;
   white-space: nowrap;
 `
 
@@ -99,8 +86,7 @@ interface CopilotPlanOverviewWidgetProps {
 }
 
 /**
- * Plan overview cards for Compare different plans.
- * Suggested plan uses the same recommendation-card tag treatment as go-live action items.
+ * Plan overview using the same recommendation card shell as go-live essentials.
  */
 export default function CopilotPlanOverviewWidget({
   recommendedPlanId,
@@ -117,19 +103,17 @@ export default function CopilotPlanOverviewWidget({
             role="listitem"
             aria-label={suggested ? `${plan.name}, Suggested for you` : plan.name}
           >
-            <Row>
-              <Content>
-                <Copy>
-                  <Title>{plan.name}</Title>
-                  <Meta>{plan.priceLabel}</Meta>
-                </Copy>
-                {suggested && (
-                  <TagRow>
-                    <SuggestedTag>Suggested for you</SuggestedTag>
-                  </TagRow>
-                )}
-              </Content>
-            </Row>
+            <Content>
+              <Copy>
+                <Title>{plan.name}</Title>
+                <Meta>{plan.priceLabel}</Meta>
+              </Copy>
+              {suggested && (
+                <TagRow>
+                  <SuggestedTag>Suggested for you</SuggestedTag>
+                </TagRow>
+              )}
+            </Content>
           </Card>
         )
       })}

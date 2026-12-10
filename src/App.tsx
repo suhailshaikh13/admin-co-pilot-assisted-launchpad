@@ -40,6 +40,7 @@ import LaunchpadTrialCanvas from './components/LaunchpadTrialCanvas'
 import { SetupGuide } from './components/SetupGuide'
 import type { LaunchpadStage } from './launchpad/types'
 import {
+  INITIAL_LAUNCHPAD_SYNCED_DONE,
   launchpadEssentialForGoLiveTask,
   type GoLiveTaskId,
 } from './launchpad/goLive'
@@ -207,7 +208,9 @@ function App() {
   const [hovering, setHovering] = useState(false)
   const [currentPage, setCurrentPage] = useState<'home' | 'setup-guide' | 'launchpad'>('launchpad')
   const [launchpadStage, setLaunchpadStage] = useState<LaunchpadStage>('idle')
-  const [launchpadSyncedDone, setLaunchpadSyncedDone] = useState<string[]>([])
+  const [launchpadSyncedDone, setLaunchpadSyncedDone] = useState<string[]>(() => [
+    ...INITIAL_LAUNCHPAD_SYNCED_DONE,
+  ])
   const copilotRef = useRef<CopilotPanelHandle>(null)
   const [activeRecommendation, setActiveRecommendation] = useState<number | null>(null)
   const [drawerRec, setDrawerRec] = useState<number | null>(null)

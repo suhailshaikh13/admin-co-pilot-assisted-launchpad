@@ -256,12 +256,13 @@ export function recommendPlanFromFreeText(answer: string): PlanId {
 export const DEFAULT_RECOMMENDED_PLAN_ID: PlanId = 'suite-team'
 
 export function buildPlanRecommendationMessage(plan: PlanOption): string {
-  return `**${plan.name}** is **recommended for you**, with ${plan.recommendationLead} at **${plan.priceShort}**. Compare plans if you want to see other options.
+  return `**${plan.name}** is **recommended for you**, with ${plan.recommendationLead} at **${plan.priceShort}**. Compare plans if you want to see other options, or switch to getting live.
 
 <widget>plan-recommendation</widget>
 
 <suggestions>
 <chip>Compare different plans</chip>
+<chip>Help to get live quickly</chip>
 </suggestions>`
 }
 
@@ -274,27 +275,15 @@ export function buildComparePlansMessage(recommendedPlanId?: PlanId): string {
 
 To compare two plans side by side, type something like **Compare Suite Team and Support Team**.
 
-[Zendesk pricing page](${ZENDESK_PLANS_URL})
-[Read more: About the Zendesk Suite plan types](${ZENDESK_SUITE_PLANS_HELP_URL})
-
 <suggestions>
 <chip>Compare Suite Team and Support Team</chip>
-<chip>Compare Suite Team and Suite Professional</chip>
+<chip>Help to get live quickly</chip>
 </suggestions>`
-}
-
-/** Plain plan list for reviewing the non-card compare-plans variant. */
-export function buildComparePlansPlainMarkdown(recommendedPlanId?: PlanId): string {
-  return ZENDESK_PLANS.map(plan => {
-    const marker = recommendedPlanId === plan.id ? ' (**suggested for you**)' : ''
-    return `**${plan.name}**${marker}
-${plan.priceLabel}`
-  }).join('\n\n')
 }
 
 function headToHeadFollowUpChips(planAId: PlanId, planBId: PlanId): string[] {
   const compared = new Set([planAId, planBId])
-  const chips: string[] = []
+  const getLive = 'Help to get live quickly'
 
   const pairSuggestions: Array<[PlanId, PlanId]> = [
     ['suite-team', 'support-team'],
@@ -307,15 +296,11 @@ function headToHeadFollowUpChips(planAId: PlanId, planBId: PlanId): string[] {
     if (compared.has(leftId) && compared.has(rightId)) continue
     const left = getPlanById(leftId)
     const right = getPlanById(rightId)
-    chips.push(`Compare ${left.name} and ${right.name}`)
-    if (chips.length >= 2) break
+    // One forward compare + exit to go-live (no "Compare different plans" while already comparing).
+    return [`Compare ${left.name} and ${right.name}`, getLive]
   }
 
-  if (chips.length < 2) {
-    chips.push(CHOOSE_PLAN_QUERY)
-  }
-
-  return chips
+  return [getLive]
 }
 
 export function buildHeadToHeadCompareMessage(

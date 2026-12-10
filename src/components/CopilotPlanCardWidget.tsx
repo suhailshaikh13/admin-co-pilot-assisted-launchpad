@@ -2,6 +2,7 @@ import styled from 'styled-components'
 import ExternalLinkIcon from '@zendesk-ui/assets/icons/20px/external-link-fill.svg?react'
 import {
   ZENDESK_BUY_TRIAL_URL,
+  ZENDESK_PLANS_URL,
   ZENDESK_SUITE_PLANS_HELP_URL,
   type PlanOption,
 } from '../launchpad/choosePlan'
@@ -66,21 +67,61 @@ export const PLAN_RECOMMENDATION_LINKS = [
   },
 ] as const
 
+export const COMPARE_PLANS_LINKS = [
+  { label: 'Zendesk pricing page', href: ZENDESK_PLANS_URL },
+  {
+    label: 'Read more: About the Zendesk Suite plan types',
+    href: ZENDESK_SUITE_PLANS_HELP_URL,
+  },
+] as const
+
 interface CopilotPlanCardWidgetProps {
   plan: PlanOption
   title?: string
 }
 
-export function PlanRecommendationLinks() {
+function PlanActionLinks({
+  links,
+}: {
+  links: ReadonlyArray<{ label: string; href: string }>
+}) {
   return (
     <ActionLinks>
-      {PLAN_RECOMMENDATION_LINKS.map(link => (
+      {links.map(link => (
         <ActionLink key={link.href + link.label} href={link.href} target="_blank" rel="noopener noreferrer">
           {link.label}
           <ExternalLinkIcon aria-hidden />
         </ActionLink>
       ))}
     </ActionLinks>
+  )
+}
+
+export function PlanRecommendationLinks() {
+  return <PlanActionLinks links={PLAN_RECOMMENDATION_LINKS} />
+}
+
+export function ComparePlansLinks() {
+  return <PlanActionLinks links={COMPARE_PLANS_LINKS} />
+}
+
+/** External details link for an explicit two-plan compare. */
+export function PlanCompareDetailLinks({
+  planAName,
+  planBName,
+}: {
+  planAName: string
+  planBName: string
+}) {
+  return (
+    <PlanActionLinks
+      links={[
+        {
+          label: `Read more: ${planAName} and ${planBName} details`,
+          href: ZENDESK_PLANS_URL,
+        },
+      ]}
+    />
   )
 }
 

@@ -351,7 +351,7 @@ export function parseSuggestions(text: string): { content: string; suggestions: 
   if (!match) return { content: text, suggestions: [] }
   const content = text.slice(0, match.index).trimEnd()
   const chips = [...match[1].matchAll(/<chip>(.*?)<\/chip>/g)]
-    .map(m => m[1].trim()).filter(Boolean).slice(0, 5)
+    .map(m => m[1].trim()).filter(Boolean).slice(0, 2)
   return { content, suggestions: chips }
 }
 

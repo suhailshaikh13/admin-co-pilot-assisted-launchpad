@@ -27,16 +27,15 @@ import AssistantMessageFeedback from './AssistantMessageFeedback'
 import CopilotArticlePreviewWidget from './CopilotArticlePreviewWidget'
 import CopilotTicketPreviewWidget from './CopilotTicketPreviewWidget'
 import CopilotGoLiveRecommendationsWidget from './CopilotGoLiveRecommendationsWidget'
-import CopilotGoLivePlainList from './CopilotGoLivePlainList'
-import CopilotPlanCardWidget, { PlanRecommendationLinks } from './CopilotPlanCardWidget'
+import CopilotPlanCardWidget, {
+  ComparePlansLinks,
+  PlanCompareDetailLinks,
+  PlanRecommendationLinks,
+} from './CopilotPlanCardWidget'
 import CopilotPlanCompareWidget from './CopilotPlanCompareWidget'
 import CopilotPlanOverviewWidget from './CopilotPlanOverviewWidget'
-import CopilotCardVariantToggle, {
-  type CardPresentationVariant,
-} from './CopilotCardVariantToggle'
 import {
   buildComparePlansMessage,
-  buildComparePlansPlainMarkdown,
   buildHeadToHeadCompareMessage,
   buildPlanRecommendationMessage,
   DEFAULT_RECOMMENDED_PLAN_ID,
@@ -53,12 +52,13 @@ import {
   CONNECT_SUPPORT_EMAIL_QUERY,
   CONTINUE_EMAIL_FORWARDING_QUERY,
   DRAFT_REPLY_QUERY,
-  EMPTY_GO_LIVE_PROGRESS,
+  INITIAL_GO_LIVE_PROGRESS,
   FORWARD_FROM_EMAIL_QUERY,
   IVE_CONNECTED_SUPPORT_EMAIL_QUERY,
   IVE_SET_UP_FORWARDING_QUERY,
   PREVIEW_HELP_CENTER_QUERY,
   PUBLISH_ARTICLE_QUERY,
+  SHOW_GO_LIVE_STEPS_QUERY,
   SHOW_NEXT_ARTICLE_QUERY,
   TRY_SAMPLE_TICKET_QUERY,
   buildArticlePublishedMessage,
@@ -665,7 +665,9 @@ const AssistantMessage = styled.div`
   strong { font-weight: 600; }
 
   a {
-    display: inline-flex;
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
     align-items: center;
     gap: 4px;
     color: #406cc4;
@@ -681,6 +683,14 @@ const AssistantMessage = styled.div`
     &:hover {
       text-decoration: underline;
     }
+  }
+
+  /* Keep consecutive markdown links stacked, one per line. */
+  p:has(> a) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 `
 
@@ -899,11 +909,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const spacerRef = useRef<HTMLDivElement>(null)
   const [spacerHeight, setSpacerHeight] = useState(0)
   const [recommendedPlanId, setRecommendedPlanId] = useState<PlanId | undefined>(undefined)
-  const [goLiveProgress, setGoLiveProgress] = useState<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
-  const goLiveProgressRef = useRef<GoLiveProgress>(EMPTY_GO_LIVE_PROGRESS)
-  const [cardPresentationByMessage, setCardPresentationByMessage] = useState<
-    Record<number, CardPresentationVariant>
-  >({})
+  const [goLiveProgress, setGoLiveProgress] = useState<GoLiveProgress>(INITIAL_GO_LIVE_PROGRESS)
+  const goLiveProgressRef = useRef<GoLiveProgress>(INITIAL_GO_LIVE_PROGRESS)
   const [goLiveAwaiting, setGoLiveAwaiting] = useState<GoLiveAwaiting>(null)
   const goLiveAwaitingRef = useRef<GoLiveAwaiting>(null)
   const [articleIndex, setArticleIndex] = useState(0)
@@ -1189,7 +1196,17 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       content === IVE_CONNECTED_SUPPORT_EMAIL_QUERY ||
       content === IVE_SET_UP_FORWARDING_QUERY ||
       content === BACK_TO_EMAIL_OPTIONS_QUERY ||
+      content === SHOW_GO_LIVE_STEPS_QUERY ||
       content === BRING_IN_TEAM_QUERY
+
+    const clearGoLivePendingState = () => {
+      setPendingForwardEmail('')
+      pendingForwardEmailRef.current = ''
+      setPendingInvite(null)
+      pendingInviteRef.current = null
+      setArticleIndex(0)
+      articleIndexRef.current = 0
+    }
 
     const appendUserMessage = () => {
       setMessages(prev => {
@@ -1226,28 +1243,24 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     }
 
     const startGoLiveTask = (taskId: GoLiveTaskId) => {
+      clearGoLivePendingState()
+      const progress = goLiveProgressRef.current
+
       if (taskId === 'sample-ticket') {
         setGoLiveAwaiting('ticket-action')
         goLiveAwaitingRef.current = 'ticket-action'
-        pushAssistantReply(buildSampleTicketIntroMessage())
+        pushAssistantReply(buildSampleTicketIntroMessage(progress))
         return
       }
 
       if (taskId === 'help-center') {
-        setArticleIndex(0)
-        articleIndexRef.current = 0
         setPublishedArticleCount(0)
         publishedArticleCountRef.current = 0
         setGoLiveAwaiting('article-action')
         goLiveAwaitingRef.current = 'article-action'
         const article = articles[0]
         pushAssistantReply(
-          buildHelpCenterArticleMessage(
-            article,
-            0,
-            articles.length,
-            goLiveProgressRef.current
-          ),
+          buildHelpCenterArticleMessage(article, 0, articles.length, progress),
           {
             articleId: article.id,
           }
@@ -1258,24 +1271,22 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       if (taskId === 'support-email') {
         setGoLiveAwaiting('support-email')
         goLiveAwaitingRef.current = 'support-email'
-        pushAssistantReply(buildConnectSupportEmailPrompt())
+        pushAssistantReply(buildConnectSupportEmailPrompt(progress))
         return
       }
 
-      setPendingInvite(null)
-      pendingInviteRef.current = null
       setGoLiveAwaiting('invite-details')
       goLiveAwaitingRef.current = 'invite-details'
-      pushAssistantReply(buildBringInTeamPrompt())
+      pushAssistantReply(buildBringInTeamPrompt(progress))
     }
 
-    // Go-live conversational flow
-    if (startingGoLive || isGoLiveFollowUp) {
+    // Go-live conversational flow (plan chips can exit mid-step)
+    const isPlanFlow = startingChoosePlan || isComparePlans || Boolean(headToHeadCompare)
+    if ((startingGoLive || isGoLiveFollowUp) && !isPlanFlow) {
       appendUserMessage()
 
       if (startingGoLive) {
-        setGoLiveProgress(EMPTY_GO_LIVE_PROGRESS)
-        goLiveProgressRef.current = EMPTY_GO_LIVE_PROGRESS
+        // Keep completed steps so reopening the quick prompt shows progress.
         resetGoLiveAwaiting()
         setArticleIndex(0)
         articleIndexRef.current = 0
@@ -1285,16 +1296,18 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         pendingForwardEmailRef.current = ''
         setPendingInvite(null)
         pendingInviteRef.current = null
-        pushAssistantReply(buildGoLiveIntroMessage(EMPTY_GO_LIVE_PROGRESS))
+        pushAssistantReply(buildGoLiveIntroMessage(goLiveProgressRef.current))
+        return
+      }
+
+      if (content === SHOW_GO_LIVE_STEPS_QUERY) {
+        clearGoLivePendingState()
+        resetGoLiveAwaiting()
+        pushAssistantReply(buildGoLiveIntroMessage(goLiveProgressRef.current))
         return
       }
 
       if (matchedGoLiveTask) {
-        if (goLiveAwaitingNow === 'article-action' && matchedGoLiveTask !== 'help-center') {
-          markGoLiveTaskDone('help-center')
-          setArticleIndex(0)
-          articleIndexRef.current = 0
-        }
         startGoLiveTask(matchedGoLiveTask)
         return
       }
@@ -1303,6 +1316,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         const index = articleIndexRef.current
         const article = articles[index]
         const publishedCount = publishedArticleCountRef.current
+        const progress = goLiveProgressRef.current
 
         if (content === PUBLISH_ARTICLE_QUERY) {
           const nextPublished = publishedCount + 1
@@ -1311,7 +1325,13 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           const hasMore = index < articles.length - 1
           if (hasMore) {
             pushAssistantReply(
-              buildArticlePublishedMessage(article, nextPublished, articles.length, true)
+              buildArticlePublishedMessage(
+                article,
+                nextPublished,
+                articles.length,
+                true,
+                progress
+              )
             )
           } else {
             completeHelpCenter(nextPublished)
@@ -1333,7 +1353,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
               nextArticle,
               nextIndex,
               articles.length,
-              goLiveProgressRef.current
+              progress
             ),
             {
               articleId: nextArticle.id,
@@ -1353,7 +1373,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         if (content === DRAFT_REPLY_QUERY || content === 'Yes, draft a reply') {
           setGoLiveAwaiting('ticket-reply-action')
           goLiveAwaitingRef.current = 'ticket-reply-action'
-          pushAssistantReply(buildSampleTicketReplyMessage())
+          pushAssistantReply(buildSampleTicketReplyMessage(goLiveProgressRef.current))
           return
         }
 
@@ -1375,7 +1395,9 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           pendingForwardEmailRef.current = ''
           setGoLiveAwaiting('support-email-forward-address')
           goLiveAwaitingRef.current = 'support-email-forward-address'
-          pushAssistantReply(buildForwardEmailAskAddressMessage())
+          pushAssistantReply(
+            buildForwardEmailAskAddressMessage(goLiveProgressRef.current)
+          )
           return
         }
         if (content === IVE_CONNECTED_SUPPORT_EMAIL_QUERY) {
@@ -1385,7 +1407,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           pushAssistantReply(buildConnectSupportEmailDoneMessage(progress))
           return
         }
-        pushAssistantReply(buildConnectSupportEmailPrompt())
+        pushAssistantReply(buildConnectSupportEmailPrompt(goLiveProgressRef.current))
         return
       }
 
@@ -1393,18 +1415,20 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         goLiveAwaitingNow === 'support-email-forward-address' ||
         goLiveAwaitingNow === 'support-email-forward-confirm'
       ) {
+        const progress = goLiveProgressRef.current
+
         if (content === BACK_TO_EMAIL_OPTIONS_QUERY) {
           setPendingForwardEmail('')
           pendingForwardEmailRef.current = ''
           setGoLiveAwaiting('support-email')
           goLiveAwaitingRef.current = 'support-email'
-          pushAssistantReply(buildConnectSupportEmailPrompt())
+          pushAssistantReply(buildConnectSupportEmailPrompt(progress))
           return
         }
 
         if (goLiveAwaitingNow === 'support-email-forward-address') {
           if (!isValidSupportEmail(content)) {
-            pushAssistantReply(buildForwardEmailInvalidAddressMessage())
+            pushAssistantReply(buildForwardEmailInvalidAddressMessage(progress))
             return
           }
           const email = content.trim()
@@ -1412,12 +1436,11 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           pendingForwardEmailRef.current = email
           setGoLiveAwaiting('support-email-forward-confirm')
           goLiveAwaitingRef.current = 'support-email-forward-confirm'
-          pushAssistantReply(buildForwardEmailSetupMessage(email))
+          pushAssistantReply(buildForwardEmailSetupMessage(email, progress))
           return
         }
 
         if (content === IVE_SET_UP_FORWARDING_QUERY) {
-          const progress = goLiveProgressRef.current
           const email = pendingForwardEmailRef.current || 'help@yourcompany.com'
           markGoLiveTaskDone('support-email')
           resetGoLiveAwaiting()
@@ -1428,35 +1451,41 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         }
 
         pushAssistantReply(
-          buildForwardEmailSetupMessage(pendingForwardEmailRef.current || 'help@yourcompany.com')
+          buildForwardEmailSetupMessage(
+            pendingForwardEmailRef.current || 'help@yourcompany.com',
+            progress
+          )
         )
         return
       }
 
       if (goLiveAwaitingNow === 'invite-details') {
+        const progress = goLiveProgressRef.current
         const details = parseBringInTeamDetails(content)
         if (!details) {
-          pushAssistantReply(buildBringInTeamInvalidDetailsMessage())
+          pushAssistantReply(buildBringInTeamInvalidDetailsMessage(progress))
           return
         }
         setPendingInvite(details)
         pendingInviteRef.current = details
         setGoLiveAwaiting('invite-confirm')
         goLiveAwaitingRef.current = 'invite-confirm'
-        pushAssistantReply(buildBringInTeamConfirmMessage(details.email, details.role))
+        pushAssistantReply(
+          buildBringInTeamConfirmMessage(details.email, details.role, progress)
+        )
         return
       }
 
       if (goLiveAwaitingNow === 'invite-confirm') {
+        const progress = goLiveProgressRef.current
         if (content === APPROVE_SEND_INVITE_QUERY) {
           const invite = pendingInviteRef.current
           if (!invite) {
             setGoLiveAwaiting('invite-details')
             goLiveAwaitingRef.current = 'invite-details'
-            pushAssistantReply(buildBringInTeamPrompt())
+            pushAssistantReply(buildBringInTeamPrompt(progress))
             return
           }
-          const progress = goLiveProgressRef.current
           markGoLiveTaskDone('bring-team')
           resetGoLiveAwaiting()
           setPendingInvite(null)
@@ -1471,11 +1500,13 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         if (details) {
           setPendingInvite(details)
           pendingInviteRef.current = details
-          pushAssistantReply(buildBringInTeamConfirmMessage(details.email, details.role))
+          pushAssistantReply(
+            buildBringInTeamConfirmMessage(details.email, details.role, progress)
+          )
           return
         }
 
-        pushAssistantReply(buildBringInTeamInvalidDetailsMessage())
+        pushAssistantReply(buildBringInTeamInvalidDetailsMessage(progress))
         return
       }
 
@@ -1702,8 +1733,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     setShowHistory(false)
     setActiveConversationId(null)
     resetGoLiveAwaiting()
-    setGoLiveProgress(EMPTY_GO_LIVE_PROGRESS)
-    goLiveProgressRef.current = EMPTY_GO_LIVE_PROGRESS
+    setGoLiveProgress(INITIAL_GO_LIVE_PROGRESS)
+    goLiveProgressRef.current = INITIAL_GO_LIVE_PROGRESS
     setArticleIndex(0)
     articleIndexRef.current = 0
     setPublishedArticleCount(0)
@@ -1712,7 +1743,6 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     pendingForwardEmailRef.current = ''
     setPendingInvite(null)
     pendingInviteRef.current = null
-    setCardPresentationByMessage({})
     setRecommendedPlanId(undefined)
   }, [saveCurrentConversation, resetGoLiveAwaiting])
 
@@ -1978,25 +2008,10 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
                   )}
                   {msg.widget === 'ticket-preview' && !msg.isStreaming && <CopilotTicketPreviewWidget />}
                   {msg.widget === 'go-live-recommendations' && !msg.isStreaming && (
-                    <>
-                      {(cardPresentationByMessage[i] ?? 'cards') === 'cards' ? (
-                        <CopilotGoLiveRecommendationsWidget
-                          progress={goLiveProgress}
-                          onSelect={(_taskId, label) => handleSuggestionClick(label)}
-                        />
-                      ) : (
-                        <CopilotGoLivePlainList
-                          progress={goLiveProgress}
-                          onSelect={(_taskId, label) => handleSuggestionClick(label)}
-                        />
-                      )}
-                      <CopilotCardVariantToggle
-                        value={cardPresentationByMessage[i] ?? 'cards'}
-                        onChange={value =>
-                          setCardPresentationByMessage(prev => ({ ...prev, [i]: value }))
-                        }
-                      />
-                    </>
+                    <CopilotGoLiveRecommendationsWidget
+                      progress={goLiveProgress}
+                      onSelect={(_taskId, label) => handleSuggestionClick(label)}
+                    />
                   )}
                   {msg.widget === 'plan-recommendation' && !msg.isStreaming && msg.recommendedPlanId && (
                     <>
@@ -2006,32 +2021,25 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
                   )}
                   {msg.widget === 'plan-overview' && !msg.isStreaming && (
                     <>
-                      {(cardPresentationByMessage[i] ?? 'cards') === 'cards' ? (
-                        <CopilotPlanOverviewWidget recommendedPlanId={msg.recommendedPlanId} />
-                      ) : (
-                        <div style={{ marginTop: 12 }}>
-                          <Markdown components={{ a: MarkdownLink }}>
-                            {buildComparePlansPlainMarkdown(msg.recommendedPlanId)}
-                          </Markdown>
-                        </div>
-                      )}
-                      <CopilotCardVariantToggle
-                        value={cardPresentationByMessage[i] ?? 'cards'}
-                        onChange={value =>
-                          setCardPresentationByMessage(prev => ({ ...prev, [i]: value }))
-                        }
-                      />
+                      <CopilotPlanOverviewWidget recommendedPlanId={msg.recommendedPlanId} />
+                      <ComparePlansLinks />
                     </>
                   )}
                   {msg.widget === 'plan-compare' &&
                     !msg.isStreaming &&
                     msg.comparePlanIds &&
                     msg.recommendedPlanId && (
-                      <CopilotPlanCompareWidget
-                        planAId={msg.comparePlanIds[0]}
-                        planBId={msg.comparePlanIds[1]}
-                        recommendedPlanId={msg.recommendedPlanId}
-                      />
+                      <>
+                        <CopilotPlanCompareWidget
+                          planAId={msg.comparePlanIds[0]}
+                          planBId={msg.comparePlanIds[1]}
+                          recommendedPlanId={msg.recommendedPlanId}
+                        />
+                        <PlanCompareDetailLinks
+                          planAName={getPlanById(msg.comparePlanIds[0]).name}
+                          planBName={getPlanById(msg.comparePlanIds[1]).name}
+                        />
+                      </>
                     )}
                   {showFeedback && <AssistantMessageFeedback content={feedbackContent} />}
                 </AssistantMessage>

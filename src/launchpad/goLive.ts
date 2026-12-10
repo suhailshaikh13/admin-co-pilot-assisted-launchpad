@@ -68,6 +68,8 @@ export const IVE_CONNECTED_SUPPORT_EMAIL_QUERY = 'Confirm connection'
 export const CONTINUE_EMAIL_FORWARDING_QUERY = 'Continue with email forwarding'
 export const IVE_SET_UP_FORWARDING_QUERY = 'Approve and finish forwarding'
 export const BACK_TO_EMAIL_OPTIONS_QUERY = 'Back to email options'
+/** Leave the current step and return to the go-live checklist. */
+export const SHOW_GO_LIVE_STEPS_QUERY = 'Show go-live steps'
 
 /** Trial Zendesk support address shown in Connect Support Email. */
 export const ZENDESK_SUPPORT_EMAIL = 'support@northwindtrading.zendesk.com'
@@ -82,6 +84,18 @@ export const EMPTY_GO_LIVE_PROGRESS: GoLiveProgress = {
   supportEmail: false,
   bringTeam: false,
 }
+
+/**
+ * Demo default: sample ticket is already done from onboarding.
+ * It stays in the checklist so people who skipped can still open it by name.
+ */
+export const INITIAL_GO_LIVE_PROGRESS: GoLiveProgress = {
+  ...EMPTY_GO_LIVE_PROGRESS,
+  sampleTicket: true,
+}
+
+/** Launchpad essentials already complete when the trial canvas loads. */
+export const INITIAL_LAUNCHPAD_SYNCED_DONE = ['sample-ticket'] as const
 
 /**
  * Copilot go-live task → left Launchpad essential id.
@@ -131,12 +145,45 @@ function chipsBlock(chips: string[]): string {
   return `\n\n<suggestions>\n${chips.map(chip => `<chip>${chip}</chip>`).join('\n')}\n</suggestions>`
 }
 
+/**
+ * Keep suggestion load light: one forward action + one way back.
+ * Back defaults to the go-live checklist so people can jump without scrolling.
+ * Nested steps can pass a local back (for example email options).
+ */
+export function withFlowChips(
+  primary: string[],
+  progress: GoLiveProgress,
+  currentTaskId?: GoLiveTaskId,
+  options?: { back?: string }
+): string {
+  const back = options?.back ?? SHOW_GO_LIVE_STEPS_QUERY
+  const nextFromPrimary = primary.find(chip => chip !== back)
+  // Completions pass no currentTaskId so the first remaining step becomes "next".
+  // Mid-step waits (typed input) only show the back/exit chip.
+  const nextFromRemaining =
+    !nextFromPrimary && !currentTaskId
+      ? remainingGoLiveChips(progress).find(label => label !== back)
+      : undefined
+  const next = nextFromPrimary ?? nextFromRemaining
+
+  const chips: string[] = []
+  if (next) {
+    chips.push(next)
+  }
+  if (back && back !== next) {
+    chips.push(back)
+  }
+  return chipsBlock(chips.slice(0, 2))
+}
+
 function allDoneLine(): string {
   return `All ${essentialsCountLabel(GO_LIVE_TASKS.length)} are done. Your trial is ready for real customer conversations.`
 }
 
 function nextStepLine(remaining: string[]): string {
-  return remaining.length > 0 ? 'Next, pick another go-live step:' : allDoneLine()
+  return remaining.length > 0
+    ? 'Next, continue with the suggested step, or open the go-live checklist to pick another:'
+    : allDoneLine()
 }
 
 export function buildGoLiveIntroMessage(progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS): string {
@@ -147,7 +194,11 @@ export function buildGoLiveIntroMessage(progress: GoLiveProgress = EMPTY_GO_LIVE
   if (allDone) {
     return `${allDoneLine()}
 
-Open **Agent Workspace** when you want to keep working tickets, or ask if you want help choosing a plan.`
+Open **Agent Workspace** when you want to keep working tickets, or ask if you want help choosing a plan.
+
+<suggestions>
+<chip>Help me choose a plan</chip>
+</suggestions>`
   }
 
   const doneLead =
@@ -160,15 +211,6 @@ Open **Agent Workspace** when you want to keep working tickets, or ask if you wa
 Pick a step to continue, or type the name of the step you want.
 
 <widget>go-live-recommendations</widget>`
-}
-
-/** Plain-text checklist for reviewing the non-card go-live essentials variant. */
-export function buildGoLiveEssentialsPlainMarkdown(progress: GoLiveProgress): string {
-  return GO_LIVE_TASKS.map(task => {
-    const done = progress[progressKeyForTask(task.id)]
-    const status = done ? 'Completed' : 'Not started'
-    return `- **${task.label}** (${status}): ${task.description}`
-  }).join('\n')
 }
 
 export function buildHelpCenterArticleMessage(
@@ -187,29 +229,27 @@ export function buildHelpCenterArticleMessage(
 Review the draft below. Approve and publish when it looks right${
     isLast
       ? remainingAfterHelpCenter.length > 0
-        ? ', or pick another go-live step to continue'
+        ? ', or open the go-live checklist to pick another step'
         : ' to finish this step'
-      : ', or move to the next article'
+      : '. After you publish, you can move to the next article or leave this step'
   }.
 
 <widget>article-preview</widget>
-${chipsBlock(
-  isLast
-    ? [PUBLISH_ARTICLE_QUERY, ...remainingAfterHelpCenter]
-    : [PUBLISH_ARTICLE_QUERY, SHOW_NEXT_ARTICLE_QUERY]
-)}`
+${withFlowChips([PUBLISH_ARTICLE_QUERY], progress, 'help-center')}`
 }
 
 export function buildArticlePublishedMessage(
   article: HelpCenterArticle,
   publishedCount: number,
   total: number,
-  hasMore: boolean
+  hasMore: boolean,
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
 ): string {
   if (hasMore) {
     return `**${article.title}** is published on your Help center (${publishedCount} of ${total}).
 
-Ready for the next article.${chipsBlock([SHOW_NEXT_ARTICLE_QUERY])}`
+Ready for the next article, or switch to another go-live step.
+${withFlowChips([SHOW_NEXT_ARTICLE_QUERY], progress, 'help-center')}`
   }
 
   return `**${article.title}** is published. That finishes **Preview Help center** with **${publishedCount}** article${publishedCount === 1 ? '' : 's'} live for your trial agent.`
@@ -231,25 +271,29 @@ export function buildHelpCenterCompleteMessage(
 
   return `**Preview Help center** is complete. ${publishLine}
 
-${nextStepLine(remaining)}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${withFlowChips([], nextProgress)}`
 }
 
-export function buildSampleTicketIntroMessage(): string {
+export function buildSampleTicketIntroMessage(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `Here is a sample ticket from your trial inbox. Review the request in the preview below.
 
-Draft a reply in this chat when you are ready.
+Draft a reply when you are ready, or open the go-live checklist to pick another step.
 
 <widget>ticket-preview</widget>
-${chipsBlock([DRAFT_REPLY_QUERY])}`
+${withFlowChips([DRAFT_REPLY_QUERY], progress, 'sample-ticket')}`
 }
 
-export function buildSampleTicketReplyMessage(): string {
+export function buildSampleTicketReplyMessage(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `Suggested reply for ticket **#${SAMPLE_TICKET.id}**:
 
 "${SAMPLE_TICKET.defaultReply}"
 
-Review the draft, then approve and send to finish **Try a sample ticket**.
-${chipsBlock([APPROVE_SEND_REPLY_QUERY])}`
+Review the draft, then approve and send to finish **Try a sample ticket**. Or open the go-live checklist to leave this step.
+${withFlowChips([APPROVE_SEND_REPLY_QUERY], progress, 'sample-ticket')}`
 }
 
 export function buildSampleTicketReplySentMessage(progress: GoLiveProgress): string {
@@ -258,10 +302,13 @@ export function buildSampleTicketReplySentMessage(progress: GoLiveProgress): str
 
   return `The reply is posted on ticket **#${SAMPLE_TICKET.id}**. **Try a sample ticket** is complete.
 
-${nextStepLine(remaining)}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${withFlowChips([], nextProgress)}`
 }
 
-export function buildConnectSupportEmailPrompt(): string {
+export function buildConnectSupportEmailPrompt(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
+  void progress
   return `**Step 1 of 2: Turn customer emails into tickets**
 
 Connect the inbox customers already use, for example help@yourcompany.com. This doesn't change current workflows. If Zendesk isn't the right fit, the data is deleted securely.
@@ -280,12 +327,18 @@ Forward mail from an external account into Zendesk. Continue in chat to finish s
 **4. Zendesk email**
 Share **${ZENDESK_SUPPORT_EMAIL}** with customers. Messages create tickets in Agent Workspace.
 
-After you finish setup in Admin Center, confirm the connection here.
+Use the Admin Center links below to finish setup. To forward from another email instead, reply **${CONTINUE_EMAIL_FORWARDING_QUERY}**. Or open the go-live checklist, or switch to choosing a plan.
 
 [Open Gmail connector](${EMAIL_GMAIL_CONNECTOR_URL})
+
 [Open Microsoft Exchange](${EMAIL_MICROSOFT_EXCHANGE_URL})
+
 [Go to advanced options](${EMAIL_ADVANCED_OPTIONS_URL})
-${chipsBlock([IVE_CONNECTED_SUPPORT_EMAIL_QUERY, CONTINUE_EMAIL_FORWARDING_QUERY])}`
+
+<suggestions>
+<chip>${SHOW_GO_LIVE_STEPS_QUERY}</chip>
+<chip>Help me choose a plan</chip>
+</suggestions>`
 }
 
 export function buildConnectSupportEmailDoneMessage(progress: GoLiveProgress): string {
@@ -294,17 +347,24 @@ export function buildConnectSupportEmailDoneMessage(progress: GoLiveProgress): s
 
   return `**Connect Support Email** is complete.
 
-${nextStepLine(remaining)}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${withFlowChips([], nextProgress)}`
 }
 
-export function buildForwardEmailAskAddressMessage(): string {
+export function buildForwardEmailAskAddressMessage(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `**Step 2 of 2: Set up email forwarding**
 
 Share the support email customers already write to, for example help@yourcompany.com.
-${chipsBlock([BACK_TO_EMAIL_OPTIONS_QUERY])}`
+
+Reply with that address, or go back to email options.
+${withFlowChips([], progress, 'support-email', { back: BACK_TO_EMAIL_OPTIONS_QUERY })}`
 }
 
-export function buildForwardEmailSetupMessage(customerEmail: string): string {
+export function buildForwardEmailSetupMessage(
+  customerEmail: string,
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `**Step 2 of 2: Set up email forwarding**
 
 1. **Enter your current support email**
@@ -316,8 +376,10 @@ export function buildForwardEmailSetupMessage(customerEmail: string): string {
 3. **Add this address as the forwarding email**
    **${ZENDESK_SUPPORT_EMAIL}**
 
-When those steps are done, approve to finish forwarding.
-${chipsBlock([IVE_SET_UP_FORWARDING_QUERY, BACK_TO_EMAIL_OPTIONS_QUERY])}`
+When those steps are done, approve to finish forwarding. Or go back to email options.
+${withFlowChips([IVE_SET_UP_FORWARDING_QUERY], progress, 'support-email', {
+  back: BACK_TO_EMAIL_OPTIONS_QUERY,
+})}`
 }
 
 export function buildForwardEmailCompleteMessage(
@@ -331,15 +393,19 @@ export function buildForwardEmailCompleteMessage(
 
 **Connect Support Email** is complete.
 
-${nextStepLine(remaining)}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${withFlowChips([], nextProgress)}`
 }
 
-export function buildForwardEmailInvalidAddressMessage(): string {
+export function buildForwardEmailInvalidAddressMessage(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `That does not look like a valid email address. Enter an address like help@${HELP_CENTER_PREVIEW_SITE}.
-${chipsBlock([BACK_TO_EMAIL_OPTIONS_QUERY])}`
+${withFlowChips([], progress, 'support-email', { back: BACK_TO_EMAIL_OPTIONS_QUERY })}`
 }
 
-export function buildBringInTeamPrompt(): string {
+export function buildBringInTeamPrompt(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `Invite a teammate in one reply using this format:
 
 \`email, role\`
@@ -349,14 +415,21 @@ Example: alex@${HELP_CENTER_PREVIEW_SITE}, Agent
 **Roles**
 - **Admin**: full account settings access
 - **Agent**: work tickets and talk to customers
-- **Light agent**: private comments only, no public replies`
+- **Light agent**: private comments only, no public replies
+
+Reply with the invite details, or open the go-live checklist to pick another step.
+${withFlowChips([], progress, 'bring-team')}`
 }
 
-export function buildBringInTeamConfirmMessage(email: string, role: TeamInviteRole): string {
+export function buildBringInTeamConfirmMessage(
+  email: string,
+  role: TeamInviteRole,
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `Ready to invite **${email}** as **${role}**.
 
-Approve and send the invite when this looks right.
-${chipsBlock([APPROVE_SEND_INVITE_QUERY])}`
+Approve and send the invite when this looks right. Or open the go-live checklist to leave this step.
+${withFlowChips([APPROVE_SEND_INVITE_QUERY], progress, 'bring-team')}`
 }
 
 export function buildBringInTeamSuccessMessage(
@@ -371,16 +444,19 @@ export function buildBringInTeamSuccessMessage(
 
 **Bring in your team** is complete.
 
-${nextStepLine(remaining)}${chipsBlock(remaining)}`
+${nextStepLine(remaining)}${withFlowChips([], nextProgress)}`
 }
 
-export function buildBringInTeamInvalidDetailsMessage(): string {
+export function buildBringInTeamInvalidDetailsMessage(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
   return `That invite format is not valid. Reply with \`email, role\`, for example alex@${HELP_CENTER_PREVIEW_SITE}, Agent.
 
 **Roles**
 - **Admin**
 - **Agent**
-- **Light agent**`
+- **Light agent**
+${withFlowChips([], progress, 'bring-team')}`
 }
 
 export function parseBringInTeamDetails(
