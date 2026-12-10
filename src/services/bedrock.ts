@@ -303,6 +303,7 @@ export function getCannedResponse(message: string, businessName = 'your business
     trimmed === 'Bring in your team' ||
     lower === 'bring in your team' ||
     trimmed === 'Approve and publish' ||
+    trimmed === 'Show another article' ||
     trimmed === 'Show next article' ||
     trimmed === 'Draft a reply' ||
     trimmed === 'Yes, draft a reply' ||

@@ -61,6 +61,7 @@ import {
   SHOW_GO_LIVE_STEPS_QUERY,
   SHOW_NEXT_ARTICLE_QUERY,
   TRY_SAMPLE_TICKET_QUERY,
+  buildArticlePublishedMessage,
   buildBringInTeamConfirmMessage,
   buildBringInTeamInvalidDetailsMessage,
   buildBringInTeamPrompt,
@@ -1306,13 +1307,27 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       if (goLiveAwaitingNow === 'article-action') {
         const index = articleIndexRef.current
         const publishedCount = publishedArticleCountRef.current
-        const progress = goLiveProgressRef.current
 
         if (content === PUBLISH_ARTICLE_QUERY) {
+          const article = articles[index]
           const nextPublished = publishedCount + 1
           setPublishedArticleCount(nextPublished)
           publishedArticleCountRef.current = nextPublished
-          // One approved publish is enough to complete Preview Help center.
+          // One publish completes the step; more drafts stay optional.
+          markGoLiveTaskDone('help-center')
+          const hasMore = index < articles.length - 1
+          if (hasMore) {
+            pushAssistantReply(
+              buildArticlePublishedMessage(
+                article,
+                nextPublished,
+                articles.length,
+                true,
+                goLiveProgressRef.current
+              )
+            )
+            return
+          }
           completeHelpCenter(nextPublished)
           return
         }
@@ -1331,7 +1346,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
               nextArticle,
               nextIndex,
               articles.length,
-              progress
+              goLiveProgressRef.current
             ),
             {
               articleId: nextArticle.id,

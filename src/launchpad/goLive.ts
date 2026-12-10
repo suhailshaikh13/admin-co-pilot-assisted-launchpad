@@ -58,7 +58,7 @@ export const PREVIEW_HELP_CENTER_QUERY = 'Preview Help center'
 export const CONNECT_SUPPORT_EMAIL_QUERY = 'Connect Support Email'
 export const BRING_IN_TEAM_QUERY = 'Bring in your team'
 export const PUBLISH_ARTICLE_QUERY = 'Approve and publish'
-export const SHOW_NEXT_ARTICLE_QUERY = 'Show next article'
+export const SHOW_NEXT_ARTICLE_QUERY = 'Show another article'
 export const DRAFT_REPLY_QUERY = 'Draft a reply'
 export const APPROVE_SEND_REPLY_QUERY = 'Approve and send'
 export const APPROVE_SEND_INVITE_QUERY = 'Approve and send invite'
@@ -240,14 +240,35 @@ export function buildHelpCenterArticleMessage(
 
   return `Here is article **${position} of ${total}** drafted for **${HELP_CENTER_PREVIEW_BRAND}** on **${HELP_CENTER_PREVIEW_SITE}**. Expand the preview to read the full draft.
 
-Review the draft below. Approve and publish when it looks right to finish this step${
-    remainingAfterHelpCenter.length > 0 || !isLast
-      ? ', or open the go-live checklist to pick another step'
-      : ''
+Review the draft below. Approve and publish when it looks right${
+    progress.helpCenter
+      ? ', or open the go-live checklist to leave this step'
+      : isLast
+        ? remainingAfterHelpCenter.length > 0
+          ? ' to finish this step, or open the go-live checklist to pick another step'
+          : ' to finish this step'
+        : ' — one publish completes this step. You can still review more drafts after that'
   }.
 
 <widget>article-preview</widget>
 ${withFlowChips([PUBLISH_ARTICLE_QUERY], progress, 'help-center')}`
+}
+
+export function buildArticlePublishedMessage(
+  article: HelpCenterArticle,
+  publishedCount: number,
+  total: number,
+  hasMore: boolean,
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
+): string {
+  if (hasMore) {
+    return `**${article.title}** is published on your Help center (${publishedCount} of ${total}).
+
+**Preview Help center** is complete — one published article is enough. Review another draft, or open the go-live checklist.
+${withFlowChips([SHOW_NEXT_ARTICLE_QUERY], progress, 'help-center')}`
+  }
+
+  return `**${article.title}** is published. That finishes reviewing Help center drafts with **${publishedCount}** article${publishedCount === 1 ? '' : 's'} live for your trial agent.`
 }
 
 export function buildHelpCenterCompleteMessage(

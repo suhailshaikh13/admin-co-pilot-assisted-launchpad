@@ -39,15 +39,19 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByRole('button', { name: 'Approve and publish' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Show another article' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Approve and publish' }).click()
     await expect(page.getByText(/Preview Help center.*complete/i)).toBeVisible({
       timeout: 15000,
     })
-    await expect(page.getByText(/1 article is published/i)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Show another article' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Connect Support Email' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Show another article' }).click()
+    await expect(page.getByText(/article 2 of 3/i)).toBeVisible({ timeout: 15000 })
+    await expect(page.getByRole('button', { name: 'Approve and publish' })).toBeVisible()
   })
 
   test('help me choose a plan recommends immediately with plan card', async ({ page }) => {
@@ -141,7 +145,7 @@ test.describe('Launchpad trial experience', () => {
     })
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Show another article' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Show go-live steps' }).click()
     await expect(page.getByText(/fastest path to go live/i)).toBeVisible({ timeout: 15000 })
