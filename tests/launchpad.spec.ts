@@ -42,13 +42,12 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Approve and publish' }).click()
-    await expect(page.getByText(/is published on your Help center/i)).toBeVisible({
+    await expect(page.getByText(/Preview Help center.*complete/i)).toBeVisible({
       timeout: 15000,
     })
-    await expect(page.getByRole('button', { name: 'Show next article' })).toBeVisible()
+    await expect(page.getByText(/1 article is published/i)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show next article' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
-    await page.getByRole('button', { name: 'Show next article' }).click()
-    await expect(page.getByText(/article 2 of 3/i)).toBeVisible({ timeout: 15000 })
   })
 
   test('help me choose a plan recommends immediately with plan card', async ({ page }) => {

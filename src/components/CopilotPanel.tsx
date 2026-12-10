@@ -61,7 +61,6 @@ import {
   SHOW_GO_LIVE_STEPS_QUERY,
   SHOW_NEXT_ARTICLE_QUERY,
   TRY_SAMPLE_TICKET_QUERY,
-  buildArticlePublishedMessage,
   buildBringInTeamConfirmMessage,
   buildBringInTeamInvalidDetailsMessage,
   buildBringInTeamPrompt,
@@ -1314,20 +1313,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           const nextPublished = publishedCount + 1
           setPublishedArticleCount(nextPublished)
           publishedArticleCountRef.current = nextPublished
-          const hasMore = index < articles.length - 1
-          if (hasMore) {
-            pushAssistantReply(
-              buildArticlePublishedMessage(
-                article,
-                nextPublished,
-                articles.length,
-                true,
-                progress
-              )
-            )
-          } else {
-            completeHelpCenter(nextPublished)
-          }
+          // One approved publish is enough to complete Preview Help center.
+          completeHelpCenter(nextPublished)
           return
         }
 

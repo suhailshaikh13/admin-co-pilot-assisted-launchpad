@@ -230,33 +230,14 @@ export function buildHelpCenterArticleMessage(
 
   return `Here is article **${position} of ${total}** drafted for **${HELP_CENTER_PREVIEW_BRAND}** on **${HELP_CENTER_PREVIEW_SITE}**. Expand the preview to read the full draft.
 
-Review the draft below. Approve and publish when it looks right${
-    isLast
-      ? remainingAfterHelpCenter.length > 0
-        ? ', or open the go-live checklist to pick another step'
-        : ' to finish this step'
-      : '. After you publish, you can move to the next article or leave this step'
+Review the draft below. Approve and publish when it looks right to finish this step${
+    remainingAfterHelpCenter.length > 0 || !isLast
+      ? ', or open the go-live checklist to pick another step'
+      : ''
   }.
 
 <widget>article-preview</widget>
 ${withFlowChips([PUBLISH_ARTICLE_QUERY], progress, 'help-center')}`
-}
-
-export function buildArticlePublishedMessage(
-  article: HelpCenterArticle,
-  publishedCount: number,
-  total: number,
-  hasMore: boolean,
-  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
-): string {
-  if (hasMore) {
-    return `**${article.title}** is published on your Help center (${publishedCount} of ${total}).
-
-Ready for the next article, or switch to another go-live step.
-${withFlowChips([SHOW_NEXT_ARTICLE_QUERY], progress, 'help-center')}`
-  }
-
-  return `**${article.title}** is published. That finishes **Preview Help center** with **${publishedCount}** article${publishedCount === 1 ? '' : 's'} live for your trial agent.`
 }
 
 export function buildHelpCenterCompleteMessage(
@@ -268,10 +249,12 @@ export function buildHelpCenterCompleteMessage(
   const remaining = remainingGoLiveChips(nextProgress)
   const publishLine =
     publishedCount === 0
-      ? `You reviewed all **${total}** articles without publishing. Publish anytime from Help center when you are ready.`
-      : publishedCount === total
-        ? `All **${total}** articles are published on **${HELP_CENTER_PREVIEW_SITE}**. Your trial agent can answer from them right away.`
-        : `**${publishedCount}** of **${total}** articles are published on **${HELP_CENTER_PREVIEW_SITE}**.`
+      ? `You reviewed articles without publishing. Publish anytime from Help center when you are ready.`
+      : publishedCount === 1
+        ? `**1** article is published on **${HELP_CENTER_PREVIEW_SITE}**. Your trial agent can answer from it right away.`
+        : publishedCount >= total
+          ? `All **${total}** articles are published on **${HELP_CENTER_PREVIEW_SITE}**. Your trial agent can answer from them right away.`
+          : `**${publishedCount}** of **${total}** articles are published on **${HELP_CENTER_PREVIEW_SITE}**.`
 
   return `**Preview Help center** is complete. ${publishLine}
 
