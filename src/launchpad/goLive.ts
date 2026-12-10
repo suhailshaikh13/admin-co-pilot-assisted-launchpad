@@ -145,10 +145,13 @@ function chipsBlock(chips: string[]): string {
   return `\n\n<suggestions>\n${chips.map(chip => `<chip>${chip}</chip>`).join('\n')}\n</suggestions>`
 }
 
+const CHOOSE_PLAN_ESCAPE_QUERY = 'Help me choose a plan'
+
 /**
- * Max two chips: one forward action + one way back.
+ * Max two chips:
+ * - Forward action + back (when there is a next step chip)
+ * - Back + Help me choose a plan (when waiting on typed input / optional steps)
  * Back defaults to the go-live checklist. Nested steps can pass a local back.
- * Plan switching lives on the checklist itself, not mid-step.
  */
 export function withFlowChips(
   primary: string[],
@@ -157,12 +160,15 @@ export function withFlowChips(
   options?: { back?: string }
 ): string {
   const back = options?.back ?? SHOW_GO_LIVE_STEPS_QUERY
-  const nextFromPrimary = primary.find(chip => chip !== back)
+  const nextFromPrimary = primary.find(
+    chip => chip !== back && chip !== CHOOSE_PLAN_ESCAPE_QUERY
+  )
   // Completions pass no currentTaskId so the first remaining step becomes "next".
-  // Mid-step waits (typed input) only show the back/exit chip.
   const nextFromRemaining =
     !nextFromPrimary && !currentTaskId
-      ? remainingGoLiveChips(progress).find(label => label !== back)
+      ? remainingGoLiveChips(progress).find(
+          label => label !== back && label !== CHOOSE_PLAN_ESCAPE_QUERY
+        )
       : undefined
   const next = nextFromPrimary ?? nextFromRemaining
 
@@ -172,6 +178,10 @@ export function withFlowChips(
   }
   if (back && back !== next) {
     chips.push(back)
+  }
+  // Optional steps (e.g. Bring in your team) need a plan escape when there is no forward chip.
+  if (!next && !chips.includes(CHOOSE_PLAN_ESCAPE_QUERY)) {
+    chips.push(CHOOSE_PLAN_ESCAPE_QUERY)
   }
   return chipsBlock(chips.slice(0, 2))
 }
