@@ -74,11 +74,12 @@ const InnerGlowInner = styled.div`
   inset: -28.1%;
 `
 
-const GradientBand = styled.div<{ $isFullscreen?: boolean }>`
+const GradientBand = styled.div`
   position: absolute;
   bottom: 124.8px;
-  left: ${({ $isFullscreen }) => $isFullscreen ? '0' : '82.05px'};
-  right: ${({ $isFullscreen }) => $isFullscreen ? '0' : '27.77px'};
+  /* Stretch to panel edges — previous insets left visible side gaps. */
+  left: 0;
+  right: 0;
   height: 286.4px;
   display: flex;
   align-items: center;
@@ -87,7 +88,8 @@ const GradientBand = styled.div<{ $isFullscreen?: boolean }>`
 
 const GradientBandRect = styled.div<{ $isFullscreen?: boolean }>`
   flex: none;
-  width: ${({ $isFullscreen }) => $isFullscreen ? '1200px' : '380px'};
+  /* Wide enough for 380–420px panels after the 38° counter-rotation. */
+  width: ${({ $isFullscreen }) => ($isFullscreen ? '1200px' : '640px')};
   height: 82px;
   transform: rotate(38deg);
   background-image: linear-gradient(0.63deg, rgb(202, 184, 228) 2.59%, rgba(226, 219, 237, 0) 97.99%);
@@ -142,7 +144,7 @@ export default function AuroraGlow({ isFullscreen }: { isFullscreen?: boolean })
             </InnerGlowWrapper>
           </AnimatedGroup>
 
-          <GradientBand $isFullscreen={isFullscreen}>
+          <GradientBand>
             <GradientBandRect $isFullscreen={isFullscreen} />
           </GradientBand>
         </RadialBg>
