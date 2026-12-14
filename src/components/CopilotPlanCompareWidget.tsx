@@ -51,7 +51,7 @@ export default function CopilotPlanCompareWidget({
 
   return (
     <Root>
-      <CopilotPlanCardWidget plan={primary} title="Recommended plan" />
+      <CopilotPlanCardWidget plan={primary} title="Recommended plan" suggested />
       <CopilotPlanCardWidget plan={secondary} />
       <Summary>
         <SummaryLine>

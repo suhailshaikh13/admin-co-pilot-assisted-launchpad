@@ -1999,7 +1999,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
                   )}
                   {msg.widget === 'plan-recommendation' && !msg.isStreaming && msg.recommendedPlanId && (
                     <>
-                      <CopilotPlanCardWidget plan={getPlanById(msg.recommendedPlanId)} />
+                      <CopilotPlanCardWidget plan={getPlanById(msg.recommendedPlanId)} suggested />
                       <PlanRecommendationLinks />
                     </>
                   )}

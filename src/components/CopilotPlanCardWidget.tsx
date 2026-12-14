@@ -31,6 +31,24 @@ const Price = styled.p`
   color: #646864;
 `
 
+const SuggestedTag = styled.span`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 2px 8px;
+  border-radius: 16px;
+  background: #eae9e8;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: -0.0004px;
+  color: #2f3130;
+  white-space: nowrap;
+`
+
 const ActionLinks = styled.div`
   display: flex;
   flex-direction: column;
@@ -78,6 +96,7 @@ export const COMPARE_PLANS_LINKS = [
 interface CopilotPlanCardWidgetProps {
   plan: PlanOption
   title?: string
+  suggested?: boolean
 }
 
 function PlanActionLinks({
@@ -128,6 +147,7 @@ export function PlanCompareDetailLinks({
 export default function CopilotPlanCardWidget({
   plan,
   title = 'Plan',
+  suggested = false,
 }: CopilotPlanCardWidgetProps) {
   return (
     <CopilotPreviewCard title={title}>
@@ -136,6 +156,7 @@ export default function CopilotPlanCardWidget({
           <PlanName>{plan.name}</PlanName>
           <Price>{plan.priceShort}</Price>
         </div>
+        {suggested && <SuggestedTag>Suggested for you</SuggestedTag>}
       </Body>
     </CopilotPreviewCard>
   )
