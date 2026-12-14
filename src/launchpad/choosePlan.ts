@@ -281,28 +281,6 @@ To compare two plans side by side, type something like **Compare Suite Team and 
 </suggestions>`
 }
 
-function headToHeadFollowUpChips(planAId: PlanId, planBId: PlanId): string[] {
-  const compared = new Set([planAId, planBId])
-  const getLive = 'Help to get live quickly'
-
-  const pairSuggestions: Array<[PlanId, PlanId]> = [
-    ['suite-team', 'support-team'],
-    ['suite-team', 'suite-professional'],
-    ['suite-professional', 'suite-enterprise'],
-    ['support-team', 'suite-professional'],
-  ]
-
-  for (const [leftId, rightId] of pairSuggestions) {
-    if (compared.has(leftId) && compared.has(rightId)) continue
-    const left = getPlanById(leftId)
-    const right = getPlanById(rightId)
-    // One forward compare + exit to go-live (no "Compare different plans" while already comparing).
-    return [`Compare ${left.name} and ${right.name}`, getLive]
-  }
-
-  return [getLive]
-}
-
 export function buildHeadToHeadCompareMessage(
   planAId: PlanId,
   planBId: PlanId,
@@ -310,7 +288,8 @@ export function buildHeadToHeadCompareMessage(
 ): { payload: string; recommendedPlanId: PlanId; comparePlanIds: [PlanId, PlanId] } {
   const recommendedPlanId = pickRecommendedComparePlan(planAId, planBId, preferredId)
   const recommended = getPlanById(recommendedPlanId)
-  const chips = headToHeadFollowUpChips(planAId, planBId)
+  // Escape the compare loop: back to all plans, or leave for go-live.
+  const chips = [COMPARE_PLANS_QUERY, 'Help to get live quickly']
 
   return {
     payload: `**${recommended.name}** is **recommended for you** if you need ${recommended.strongerFitClause}.

@@ -77,14 +77,6 @@ const ActionLink = styled.a`
   }
 `
 
-export const PLAN_RECOMMENDATION_LINKS = [
-  { label: 'Buy your trial', href: ZENDESK_BUY_TRIAL_URL },
-  {
-    label: 'Read more: About the Zendesk Suite plan types',
-    href: ZENDESK_SUITE_PLANS_HELP_URL,
-  },
-] as const
-
 export const COMPARE_PLANS_LINKS = [
   { label: 'Zendesk pricing page', href: ZENDESK_PLANS_URL },
   {
@@ -116,15 +108,27 @@ function PlanActionLinks({
   )
 }
 
-export function PlanRecommendationLinks() {
-  return <PlanActionLinks links={PLAN_RECOMMENDATION_LINKS} />
+/** Recommendation CTAs: buy the suggested plan, plus trial (Suite Professional). */
+export function PlanRecommendationLinks({ planName }: { planName: string }) {
+  return (
+    <PlanActionLinks
+      links={[
+        { label: `Buy ${planName}`, href: ZENDESK_PLANS_URL },
+        { label: 'Buy your trial', href: ZENDESK_BUY_TRIAL_URL },
+        {
+          label: 'Read more: About the Zendesk Suite plan types',
+          href: ZENDESK_SUITE_PLANS_HELP_URL,
+        },
+      ]}
+    />
+  )
 }
 
 export function ComparePlansLinks() {
   return <PlanActionLinks links={COMPARE_PLANS_LINKS} />
 }
 
-/** External details link for an explicit two-plan compare. */
+/** Buy either compared plan, plus a details link. */
 export function PlanCompareDetailLinks({
   planAName,
   planBName,
@@ -135,6 +139,8 @@ export function PlanCompareDetailLinks({
   return (
     <PlanActionLinks
       links={[
+        { label: `Buy ${planAName}`, href: ZENDESK_PLANS_URL },
+        { label: `Buy ${planBName}`, href: ZENDESK_PLANS_URL },
         {
           label: `Read more: ${planAName} and ${planBName} details`,
           href: ZENDESK_PLANS_URL,

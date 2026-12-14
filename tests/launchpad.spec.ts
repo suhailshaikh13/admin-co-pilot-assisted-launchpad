@@ -61,6 +61,7 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText('Plan')).toBeVisible()
     await expect(page.getByText('Suite Team')).toBeVisible()
     await expect(page.getByRole('link', { name: 'View more' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Buy Suite Team' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Buy your trial' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Buy your trial' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Compare different plans' })).toBeVisible()
@@ -81,10 +82,13 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText(/recommended for you/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Recommended plan')).toBeVisible()
     await expect(page.getByText(/Select Suite Team/i)).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Buy Suite Team' }).last()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Buy Support Team' }).last()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ask a question' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'View plans' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Compare Suite Team and Suite Professional/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Compare Suite Team and Suite Professional/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Compare different plans' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Help to get live quickly' })).toBeVisible()
   })
 
   test('typed head-to-head plan compare shows side-by-side cards', async ({ page }) => {
@@ -100,7 +104,9 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText('Suite Team').first()).toBeVisible()
     await expect(page.getByText('Support Team').first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'View plans' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Compare /i }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Buy Suite Team' }).last()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Buy Support Team' }).last()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Compare different plans' })).toBeVisible()
   })
 
   test('try a sample ticket starts completed and can still be opened by typing', async ({

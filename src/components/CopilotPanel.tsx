@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useImperativeHandle, forwardRef } from 'react'
+import { createPortal } from 'react-dom'
 import styled, { keyframes } from 'styled-components'
 import { IconButton } from '@zendesk-ui/react-components'
 import BubblesStrokeIcon from '../assets/bubbles-stroke.svg?react'
@@ -27,6 +28,7 @@ import AssistantMessageFeedback from './AssistantMessageFeedback'
 import CopilotArticlePreviewWidget from './CopilotArticlePreviewWidget'
 import CopilotTicketPreviewWidget from './CopilotTicketPreviewWidget'
 import CopilotGoLiveRecommendationsWidget from './CopilotGoLiveRecommendationsWidget'
+import CopilotCopyableEmail, { isCopyableEmail } from './CopilotCopyableEmail'
 import CopilotPlanCardWidget, {
   ComparePlansLinks,
   PlanCompareDetailLinks,
@@ -34,6 +36,7 @@ import CopilotPlanCardWidget, {
 } from './CopilotPlanCardWidget'
 import CopilotPlanCompareWidget from './CopilotPlanCompareWidget'
 import CopilotPlanOverviewWidget from './CopilotPlanOverviewWidget'
+import SaveToast from './SaveToast'
 import {
   buildComparePlansMessage,
   buildHeadToHeadCompareMessage,
@@ -708,6 +711,29 @@ function MarkdownLink({
   )
 }
 
+function markdownNodeText(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(markdownNodeText).join('')
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return markdownNodeText(node.props.children)
+  }
+  return ''
+}
+
+function MarkdownStrong({
+  children,
+  onCopyEmail,
+}: {
+  children?: React.ReactNode
+  onCopyEmail?: (email: string) => void
+}) {
+  const text = markdownNodeText(children).trim()
+  if (isCopyableEmail(text)) {
+    return <CopilotCopyableEmail email={text} onCopied={onCopyEmail} />
+  }
+  return <strong>{children}</strong>
+}
+
 const fadeIn = keyframes`
   from { opacity: 0; }
   to { opacity: 1; }
@@ -880,6 +906,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const [conversations, setConversations] = useState<SavedConversation[]>([])
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
   const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number; align?: 'center' | 'end' } | null>(null)
+  const [emailToast, setEmailToast] = useState<{ id: number } | null>(null)
   const [convMenu, setConvMenu] = useState<{ id: string; x: number; y: number } | null>(null)
   const [renamingConvId, setRenamingConvId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
@@ -891,6 +918,16 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     setTooltip({ text, x, y: Math.round(rect.bottom + 8), align })
   }
   const hideTooltip = () => setTooltip(null)
+  const handleEmailCopied = useCallback(() => {
+    setEmailToast({ id: Date.now() })
+  }, [])
+  const dismissEmailToast = useCallback(() => setEmailToast(null), [])
+  const markdownComponents = {
+    a: MarkdownLink,
+    strong: ({ children }: { children?: React.ReactNode }) => (
+      <MarkdownStrong onCopyEmail={handleEmailCopied}>{children}</MarkdownStrong>
+    ),
+  }
   const abortRef = useRef<AbortController | null>(null)
   const cannedIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
@@ -1977,7 +2014,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
               <React.Fragment key={i}>
                 <AssistantMessage>
                   {msg.content && (
-                    <Markdown components={{ a: MarkdownLink }}>{msg.content}</Markdown>
+                    <Markdown components={markdownComponents}>{msg.content}</Markdown>
                   )}
                   {msg.isError && (
                     <CopilotErrorMessage onViewSetupGuide={() => onNavigateToSetupGuide?.()} />
@@ -2000,7 +2037,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
                   {msg.widget === 'plan-recommendation' && !msg.isStreaming && msg.recommendedPlanId && (
                     <>
                       <CopilotPlanCardWidget plan={getPlanById(msg.recommendedPlanId)} suggested />
-                      <PlanRecommendationLinks />
+                      <PlanRecommendationLinks planName={getPlanById(msg.recommendedPlanId).name} />
                     </>
                   )}
                   {msg.widget === 'plan-overview' && !msg.isStreaming && (
@@ -2088,6 +2125,16 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           <ContextMenuItem $danger onClick={() => setConvMenu(null)}>Delete</ContextMenuItem>
         </ContextMenu>
       )}
+      {emailToast &&
+        createPortal(
+          <SaveToast
+            key={emailToast.id}
+            title="Copied email to clipboard"
+            description="Paste it into your email forwarding settings."
+            onDismiss={dismissEmailToast}
+          />,
+          document.body
+        )}
     </Panel>
   )
 })
