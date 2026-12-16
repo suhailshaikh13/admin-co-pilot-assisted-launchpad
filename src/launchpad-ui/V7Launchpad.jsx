@@ -1701,20 +1701,20 @@ const tasks = [
     descriptionDone:
       'Your articles are helping your customers, AI agent, and team find answers faster.',
     actions: [
+      { label: 'Edit knowledge', variant: 'primary' },
       {
         label: 'Preview knowledge center',
         iconEnd: NewWindowIcon,
-        variant: 'primary',
+        variant: 'basic',
       },
-      { label: 'Edit knowledge', variant: 'basic' },
     ],
     actionsDone: [
+      { label: 'Edit knowledge', variant: 'basic' },
       {
         label: 'Preview help center',
         iconEnd: NewWindowIcon,
         variant: 'primary',
       },
-      { label: 'Edit knowledge', variant: 'basic' },
     ],
   },
   {
@@ -2211,17 +2211,23 @@ export function V7Launchpad({
       }
       if (
         task.id === 'knowledge' &&
-        (action.label === 'Edit knowledge' || action.label === 'Add knowledge')
+        (action.label === 'Edit knowledge' || action.label === 'Review knowledge')
       ) {
+        return { ...action, onClick: () => setActiveModal('articles') };
+      }
+      if (task.id === 'knowledge' && action.label === 'Add knowledge') {
         return { ...action, onClick: () => setActiveModal('add') };
       }
       if (
         task.id === 'knowledge' &&
         (action.label === 'Preview knowledge center' ||
-          action.label === 'Preview help center' ||
-          action.label === 'Review knowledge')
+          action.label === 'Preview help center')
       ) {
-        return { ...action, onClick: () => setActiveModal('articles') };
+        return {
+          ...action,
+          onClick: () =>
+            window.open('https://northwindtrading.com/hc/en-us', '_blank', 'noopener,noreferrer'),
+        };
       }
       if (task.id === 'ticket' && action.label === 'Connect your email') {
         return { ...action, onClick: () => setActiveModal('connect-email') };
@@ -2374,11 +2380,14 @@ export function V7Launchpad({
 
       {activeModal === 'articles' && (
         <ReviewArticlesModal
-          variant="knowledge"
-          includeCrawlerFirst
+          variant="articles"
+          includeCrawlerFirst={false}
           articles={brandContent?.articles}
           onClose={() => setActiveModal(null)}
-          onResolved={() => setActiveModal(null)}
+          onResolved={() => {
+            setActiveModal(null);
+            handleMarkDone('knowledge', { stopPropagation() {} });
+          }}
         />
       )}
 
@@ -2387,7 +2396,13 @@ export function V7Launchpad({
       )}
 
       {activeModal === 'ask-agent' && (
-        <AskAgentModal profile={profile} onClose={() => setActiveModal(null)} />
+        <AskAgentModal
+          profile={profile}
+          onClose={() => {
+            setActiveModal(null);
+            handleMarkDone('ai-agent', { stopPropagation() {} });
+          }}
+        />
       )}
 
       {activeModal === 'example-ticket' && (
@@ -2532,17 +2547,23 @@ export function V7TrialEssentialsAccordion() {
       }
       if (
         task.id === 'knowledge' &&
-        (action.label === 'Edit knowledge' || action.label === 'Add knowledge')
+        (action.label === 'Edit knowledge' || action.label === 'Review knowledge')
       ) {
+        return { ...action, onClick: () => setActiveModal('articles') };
+      }
+      if (task.id === 'knowledge' && action.label === 'Add knowledge') {
         return { ...action, onClick: () => setActiveModal('add') };
       }
       if (
         task.id === 'knowledge' &&
         (action.label === 'Preview knowledge center' ||
-          action.label === 'Preview help center' ||
-          action.label === 'Review knowledge')
+          action.label === 'Preview help center')
       ) {
-        return { ...action, onClick: () => setActiveModal('articles') };
+        return {
+          ...action,
+          onClick: () =>
+            window.open('https://northwindtrading.com/hc/en-us', '_blank', 'noopener,noreferrer'),
+        };
       }
       if (task.id === 'ticket' && action.label === 'Connect your email') {
         return { ...action, onClick: () => setActiveModal('connect-email') };
@@ -2607,17 +2628,25 @@ export function V7TrialEssentialsAccordion() {
 
       {activeModal === 'articles' && (
         <ReviewArticlesModal
-          variant="knowledge"
-          includeCrawlerFirst
+          variant="articles"
+          includeCrawlerFirst={false}
           onClose={() => setActiveModal(null)}
-          onResolved={() => setActiveModal(null)}
+          onResolved={() => {
+            setActiveModal(null);
+            handleMarkDone('knowledge', { stopPropagation() {} });
+          }}
         />
       )}
 
       {activeModal === 'add' && <AddKnowledgeModal onClose={() => setActiveModal(null)} />}
 
       {activeModal === 'ask-agent' && (
-        <AskAgentModal onClose={() => setActiveModal(null)} />
+        <AskAgentModal
+          onClose={() => {
+            setActiveModal(null);
+            handleMarkDone('ai-agent', { stopPropagation() {} });
+          }}
+        />
       )}
 
       {activeModal === 'example-ticket' && (

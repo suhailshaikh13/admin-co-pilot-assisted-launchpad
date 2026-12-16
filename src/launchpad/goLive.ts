@@ -106,6 +106,8 @@ export const INITIAL_LAUNCHPAD_SYNCED_DONE = ['sample-ticket'] as const
 export const GO_LIVE_TO_LAUNCHPAD_ESSENTIAL: Partial<Record<GoLiveTaskId, string>> = {
   'sample-ticket': 'sample-ticket',
   'help-center': 'knowledge',
+  // Connect Support Email ↔ Try a real ticket / connect email on Launchpad.
+  'support-email': 'ticket',
   'bring-team': 'team',
 }
 

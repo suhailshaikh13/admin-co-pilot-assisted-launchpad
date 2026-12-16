@@ -313,11 +313,18 @@ function App() {
     setLaunchpadStage('idle')
   }, [])
 
-  const handleGoLiveTaskComplete = useCallback((taskId: GoLiveTaskId) => {
-    const essentialId = launchpadEssentialForGoLiveTask(taskId)
-    if (!essentialId) return
+  const markLaunchpadEssentialDone = useCallback((essentialId: string) => {
     setLaunchpadSyncedDone(prev => (prev.includes(essentialId) ? prev : [...prev, essentialId]))
   }, [])
+
+  const handleGoLiveTaskComplete = useCallback(
+    (taskId: GoLiveTaskId) => {
+      const essentialId = launchpadEssentialForGoLiveTask(taskId)
+      if (!essentialId) return
+      markLaunchpadEssentialDone(essentialId)
+    },
+    [markLaunchpadEssentialDone]
+  )
 
   const isLaunchpad = currentPage === 'launchpad'
 
@@ -433,6 +440,7 @@ function App() {
               businessName="Swift Finance"
               onLaunchpadProgress={setLaunchpadStage}
               onGoLiveTaskComplete={handleGoLiveTaskComplete}
+              onLaunchpadEssentialComplete={markLaunchpadEssentialDone}
               onClose={() => {
                 if (isLaunchpad) return
                 setCopilotOpen(false)

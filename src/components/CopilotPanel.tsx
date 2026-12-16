@@ -888,6 +888,8 @@ interface CopilotPanelProps {
   onLaunchpadProgress?: (stage: LaunchpadStage) => void
   /** Fired when a go-live task completes so the left Launchpad can mark the twin essential done. */
   onGoLiveTaskComplete?: (taskId: GoLiveTaskId) => void
+  /** Mark a Launchpad essential done by id (e.g. ai-agent after Test your AI agent). */
+  onLaunchpadEssentialComplete?: (essentialId: string) => void
   businessName?: string
 }
 
@@ -901,6 +903,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   variant = 'admin',
   onLaunchpadProgress: _onLaunchpadProgress,
   onGoLiveTaskComplete,
+  onLaunchpadEssentialComplete,
   businessName = 'your business',
 }, ref) {
   void _onLaunchpadProgress
@@ -1391,6 +1394,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           goLiveAwaitingNow === 'article-action' &&
           articleIndexRef.current < articles.length - 1
         setTestAgentOpen(true)
+        onLaunchpadEssentialComplete?.('ai-agent')
         pushAssistantReply(
           buildTestAgentOpenedMessage(goLiveProgressRef.current, { offerNextArticle })
         )
@@ -1778,6 +1782,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     pushAssistantReply,
     resetGoLiveAwaiting,
     markGoLiveTaskDone,
+    onLaunchpadEssentialComplete,
   ])
 
   useImperativeHandle(ref, () => ({
