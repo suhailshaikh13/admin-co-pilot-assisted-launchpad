@@ -68,11 +68,6 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText(/recommended for you/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Plan')).toBeVisible()
     await expect(page.getByText('Suite Team')).toBeVisible()
-    await expect(
-      page.getByText(/Unify channels and start resolving with AI agents/i)
-    ).toBeVisible()
-    await expect(page.getByText(/Best for teams ready for omnichannel support with AI/i)).toBeVisible()
-    await expect(page.getByText('AI agents')).toBeVisible()
     await expect(page.getByRole('link', { name: 'View more' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Buy Suite Team' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Buy your trial' })).toBeVisible()

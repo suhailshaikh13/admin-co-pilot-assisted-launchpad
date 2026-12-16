@@ -256,13 +256,7 @@ export function recommendPlanFromFreeText(answer: string): PlanId {
 export const DEFAULT_RECOMMENDED_PLAN_ID: PlanId = 'suite-team'
 
 export function buildPlanRecommendationMessage(plan: PlanOption): string {
-  const bestFor = plan.bestFor.charAt(0).toLowerCase() + plan.bestFor.slice(1)
-
-  return `**${plan.name}** is **recommended for you**.
-
-${plan.summary} Best for ${bestFor}. It covers ${plan.recommendationLead} at **${plan.priceShort}**.
-
-Compare plans if you want to see other options, or switch to getting live.
+  return `**${plan.name}** is **recommended for you**, with ${plan.recommendationLead} at **${plan.priceShort}**. Compare plans if you want to see other options, or switch to getting live.
 
 <widget>plan-recommendation</widget>
 
@@ -299,8 +293,6 @@ export function buildHeadToHeadCompareMessage(
 
   return {
     payload: `**${recommended.name}** is **recommended for you** if you need ${recommended.strongerFitClause}.
-
-${recommended.summary} Best for ${recommended.bestFor.charAt(0).toLowerCase() + recommended.bestFor.slice(1)}.
 
 Here's what each plan includes.
 

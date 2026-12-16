@@ -31,34 +31,6 @@ const Price = styled.p`
   color: #646864;
 `
 
-const Summary = styled.p`
-  margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: #2f3130;
-`
-
-const BestFor = styled.p`
-  margin: 0;
-  font-size: 13px;
-  line-height: 18px;
-  color: #646864;
-`
-
-const FeatureList = styled.ul`
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-`
-
-const FeatureItem = styled.li`
-  font-size: 13px;
-  line-height: 18px;
-  color: #2f3130;
-`
-
 const SuggestedTag = styled.span`
   display: inline-flex;
   align-items: center;
@@ -190,13 +162,6 @@ export default function CopilotPlanCardWidget({
           <PlanName>{plan.name}</PlanName>
           <Price>{plan.priceShort}</Price>
         </div>
-        <Summary>{plan.summary}</Summary>
-        <BestFor>Best for {plan.bestFor.charAt(0).toLowerCase() + plan.bestFor.slice(1)}</BestFor>
-        <FeatureList aria-label={`${plan.name} includes`}>
-          {plan.cardFeatures.map(feature => (
-            <FeatureItem key={feature}>{feature}</FeatureItem>
-          ))}
-        </FeatureList>
         {suggested && <SuggestedTag>Suggested for you</SuggestedTag>}
       </Body>
     </CopilotPreviewCard>
