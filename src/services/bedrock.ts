@@ -305,6 +305,7 @@ export function getCannedResponse(message: string, businessName = 'your business
     trimmed === 'Approve and publish' ||
     trimmed === 'Show another article' ||
     trimmed === 'Show next article' ||
+    trimmed === 'Test your AI agent' ||
     trimmed === 'Draft a reply' ||
     trimmed === 'Yes, draft a reply' ||
     trimmed === 'Approve and send' ||

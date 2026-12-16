@@ -36,6 +36,7 @@ test.describe('Launchpad trial experience', () => {
     await page.getByRole('button', { name: /Preview Help center, Not started/i }).click()
     await expect(page.getByText(/article 1 of 3/i)).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Shipping and delivery for Northwind Trading')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit article' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Approve and publish' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Help me choose a plan' })).toHaveCount(0)
@@ -45,9 +46,16 @@ test.describe('Launchpad trial experience', () => {
     await expect(page.getByText(/Preview Help center.*complete/i)).toBeVisible({
       timeout: 15000,
     })
+    await expect(page.getByRole('button', { name: 'Test your AI agent' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show another article' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Show go-live steps' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Connect Support Email' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Test your AI agent' }).click()
+    await expect(page.getByRole('dialog', { name: 'Test your AI agent' })).toBeVisible({
+      timeout: 15000,
+    })
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('dialog', { name: 'Test your AI agent' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Show another article' }).click()
     await expect(page.getByText(/article 2 of 3/i)).toBeVisible({ timeout: 15000 })

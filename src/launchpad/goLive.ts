@@ -59,6 +59,7 @@ export const CONNECT_SUPPORT_EMAIL_QUERY = 'Connect Support Email'
 export const BRING_IN_TEAM_QUERY = 'Bring in your team'
 export const PUBLISH_ARTICLE_QUERY = 'Approve and publish'
 export const SHOW_NEXT_ARTICLE_QUERY = 'Show another article'
+export const TEST_AI_AGENT_QUERY = 'Test your AI agent'
 export const DRAFT_REPLY_QUERY = 'Draft a reply'
 export const APPROVE_SEND_REPLY_QUERY = 'Approve and send'
 export const APPROVE_SEND_INVITE_QUERY = 'Approve and send invite'
@@ -261,11 +262,16 @@ export function buildArticlePublishedMessage(
   hasMore: boolean,
   progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS
 ): string {
+  void progress
   if (hasMore) {
     return `**${article.title}** is published on your Help center (${publishedCount} of ${total}).
 
-**Preview Help center** is complete — one published article is enough. Review another draft, or open the go-live checklist.
-${withFlowChips([SHOW_NEXT_ARTICLE_QUERY], progress, 'help-center')}`
+**Preview Help center** is complete — one published article is enough. Test your AI agent with that knowledge, or review another draft.
+
+<suggestions>
+<chip>${TEST_AI_AGENT_QUERY}</chip>
+<chip>${SHOW_NEXT_ARTICLE_QUERY}</chip>
+</suggestions>`
   }
 
   return `**${article.title}** is published. That finishes reviewing Help center drafts with **${publishedCount}** article${publishedCount === 1 ? '' : 's'} live for your trial agent.`
@@ -287,9 +293,31 @@ export function buildHelpCenterCompleteMessage(
           ? `All **${total}** articles are published on **${HELP_CENTER_PREVIEW_SITE}**. Your trial agent can answer from them right away.`
           : `**${publishedCount}** of **${total}** articles are published on **${HELP_CENTER_PREVIEW_SITE}**.`
 
+  const testChip =
+    publishedCount > 0
+      ? `\n\n<suggestions>\n<chip>${TEST_AI_AGENT_QUERY}</chip>\n<chip>${remaining[0] ?? SHOW_GO_LIVE_STEPS_QUERY}</chip>\n</suggestions>`
+      : withFlowChips([], nextProgress)
+
   return `**Preview Help center** is complete. ${publishLine}
 
-${nextStepLine(remaining)}${withFlowChips([], nextProgress)}`
+${nextStepLine(remaining)}${testChip}`
+}
+
+export function buildTestAgentOpenedMessage(
+  progress: GoLiveProgress = EMPTY_GO_LIVE_PROGRESS,
+  options?: { offerNextArticle?: boolean }
+): string {
+  if (options?.offerNextArticle) {
+    return `The test window is open. Ask a customer question to see how the trial agent answers from your published Help center articles.
+
+<suggestions>
+<chip>${SHOW_NEXT_ARTICLE_QUERY}</chip>
+<chip>${SHOW_GO_LIVE_STEPS_QUERY}</chip>
+</suggestions>`
+  }
+
+  return `The test window is open. Ask a customer question to see how the trial agent answers from your published Help center articles.
+${withFlowChips([], progress)}`
 }
 
 export function buildSampleTicketIntroMessage(

@@ -29,6 +29,10 @@ import CopilotArticlePreviewWidget from './CopilotArticlePreviewWidget'
 import CopilotTicketPreviewWidget from './CopilotTicketPreviewWidget'
 import CopilotGoLiveRecommendationsWidget from './CopilotGoLiveRecommendationsWidget'
 import CopilotCopyableEmail, { isCopyableEmail } from './CopilotCopyableEmail'
+import CopilotEditArticleModal from './CopilotEditArticleModal'
+import CopilotTestAgentModal from './CopilotTestAgentModal'
+import type { HelpCenterArticle } from '../launchpad/helpCenterArticles'
+import { HELP_CENTER_PREVIEW_BRAND } from '../launchpad/helpCenterArticles'
 import CopilotPlanCardWidget, {
   ComparePlansLinks,
   PlanCompareDetailLinks,
@@ -63,8 +67,10 @@ import {
   PUBLISH_ARTICLE_QUERY,
   SHOW_GO_LIVE_STEPS_QUERY,
   SHOW_NEXT_ARTICLE_QUERY,
+  TEST_AI_AGENT_QUERY,
   TRY_SAMPLE_TICKET_QUERY,
   buildArticlePublishedMessage,
+  buildTestAgentOpenedMessage,
   buildBringInTeamConfirmMessage,
   buildBringInTeamInvalidDetailsMessage,
   buildBringInTeamPrompt,
@@ -948,6 +954,15 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
   const publishedArticleCountRef = useRef(0)
   const [pendingForwardEmail, setPendingForwardEmail] = useState('')
   const pendingForwardEmailRef = useRef('')
+  const [articleOverrides, setArticleOverrides] = useState<
+    Record<string, Pick<HelpCenterArticle, 'title' | 'body'>>
+  >({})
+  const articleOverridesRef = useRef(articleOverrides)
+  const [publishedArticleTitles, setPublishedArticleTitles] = useState<string[]>([])
+  const publishedArticleTitlesRef = useRef<string[]>([])
+  const [editingArticle, setEditingArticle] = useState<HelpCenterArticle | null>(null)
+  const [testAgentOpen, setTestAgentOpen] = useState(false)
+  const [articleToast, setArticleToast] = useState<{ id: number } | null>(null)
   const [pendingInvite, setPendingInvite] = useState<{
     email: string
     role: TeamInviteRole
@@ -978,6 +993,23 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
     pendingInviteRef.current = pendingInvite
   }, [pendingInvite])
 
+  useEffect(() => {
+    articleOverridesRef.current = articleOverrides
+  }, [articleOverrides])
+
+  useEffect(() => {
+    publishedArticleTitlesRef.current = publishedArticleTitles
+  }, [publishedArticleTitles])
+
+  const resolveArticle = useCallback(
+    (articleId: string): HelpCenterArticle => {
+      const articles = getGoLiveArticles(businessName)
+      const base = articles.find(article => article.id === articleId) ?? articles[0]
+      const override = articleOverrides[articleId]
+      return override ? { ...base, ...override } : base
+    },
+    [articleOverrides, businessName]
+  )
 
   const isConversation = messages.length > 0
   const conversationTitle = messages.find(m => m.role === 'user')?.content ?? ''
@@ -1213,6 +1245,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       matchedGoLiveTask !== null ||
       content === PUBLISH_ARTICLE_QUERY ||
       content === SHOW_NEXT_ARTICLE_QUERY ||
+      content === TEST_AI_AGENT_QUERY ||
       content === DRAFT_REPLY_QUERY ||
       content === 'Yes, draft a reply' ||
       content === APPROVE_SEND_REPLY_QUERY ||
@@ -1271,6 +1304,12 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       pushAssistantReply(buildHelpCenterCompleteMessage(progress, publishedCount, articles.length))
     }
 
+    const resolveLiveArticle = (articleId: string) => {
+      const base = articles.find(article => article.id === articleId) ?? articles[0]
+      const override = articleOverridesRef.current[articleId]
+      return override ? { ...base, ...override } : base
+    }
+
     const startGoLiveTask = (taskId: GoLiveTaskId) => {
       clearGoLivePendingState()
       const progress = goLiveProgressRef.current
@@ -1285,6 +1324,10 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
       if (taskId === 'help-center') {
         setPublishedArticleCount(0)
         publishedArticleCountRef.current = 0
+        setPublishedArticleTitles([])
+        publishedArticleTitlesRef.current = []
+        setArticleOverrides({})
+        articleOverridesRef.current = {}
         setGoLiveAwaiting('article-action')
         goLiveAwaitingRef.current = 'article-action'
         const article = articles[0]
@@ -1321,6 +1364,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         articleIndexRef.current = 0
         setPublishedArticleCount(0)
         publishedArticleCountRef.current = 0
+        setPublishedArticleTitles([])
+        publishedArticleTitlesRef.current = []
         setPendingForwardEmail('')
         pendingForwardEmailRef.current = ''
         setPendingInvite(null)
@@ -1341,15 +1386,29 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
         return
       }
 
+      if (content === TEST_AI_AGENT_QUERY) {
+        const offerNextArticle =
+          goLiveAwaitingNow === 'article-action' &&
+          articleIndexRef.current < articles.length - 1
+        setTestAgentOpen(true)
+        pushAssistantReply(
+          buildTestAgentOpenedMessage(goLiveProgressRef.current, { offerNextArticle })
+        )
+        return
+      }
+
       if (goLiveAwaitingNow === 'article-action') {
         const index = articleIndexRef.current
         const publishedCount = publishedArticleCountRef.current
 
         if (content === PUBLISH_ARTICLE_QUERY) {
-          const article = articles[index]
+          const article = resolveLiveArticle(articles[index].id)
           const nextPublished = publishedCount + 1
           setPublishedArticleCount(nextPublished)
           publishedArticleCountRef.current = nextPublished
+          const nextTitles = [...publishedArticleTitlesRef.current, article.title]
+          setPublishedArticleTitles(nextTitles)
+          publishedArticleTitlesRef.current = nextTitles
           // One publish completes the step; more drafts stay optional.
           markGoLiveTaskDone('help-center')
           const hasMore = index < articles.length - 1
@@ -1377,7 +1436,7 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           }
           setArticleIndex(nextIndex)
           articleIndexRef.current = nextIndex
-          const nextArticle = articles[nextIndex]
+          const nextArticle = resolveLiveArticle(articles[nextIndex].id)
           pushAssistantReply(
             buildHelpCenterArticleMessage(
               nextArticle,
@@ -2021,10 +2080,8 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
                   )}
                   {msg.widget === 'article-preview' && !msg.isStreaming && msg.articleId && (
                     <CopilotArticlePreviewWidget
-                      article={
-                        getGoLiveArticles(businessName).find(article => article.id === msg.articleId) ??
-                        getGoLiveArticles(businessName)[0]
-                      }
+                      article={resolveArticle(msg.articleId)}
+                      onEdit={article => setEditingArticle(article)}
                     />
                   )}
                   {msg.widget === 'ticket-preview' && !msg.isStreaming && <CopilotTicketPreviewWidget />}
@@ -2135,6 +2192,39 @@ const CopilotPanel = forwardRef<CopilotPanelHandle, CopilotPanelProps>(function 
           />,
           document.body
         )}
+      {articleToast &&
+        createPortal(
+          <SaveToast
+            key={articleToast.id}
+            title="Article draft updated"
+            description="Review the preview, then approve and publish when it looks right."
+            onDismiss={() => setArticleToast(null)}
+          />,
+          document.body
+        )}
+      {editingArticle && (
+        <CopilotEditArticleModal
+          article={editingArticle}
+          onClose={() => setEditingArticle(null)}
+          onSave={({ title, body }) => {
+            const id = editingArticle.id
+            setArticleOverrides(prev => {
+              const next = { ...prev, [id]: { title, body } }
+              articleOverridesRef.current = next
+              return next
+            })
+            setEditingArticle(null)
+            setArticleToast({ id: Date.now() })
+          }}
+        />
+      )}
+      {testAgentOpen && (
+        <CopilotTestAgentModal
+          businessName={businessName || HELP_CENTER_PREVIEW_BRAND}
+          publishedTitles={publishedArticleTitles}
+          onClose={() => setTestAgentOpen(false)}
+        />
+      )}
     </Panel>
   )
 })
